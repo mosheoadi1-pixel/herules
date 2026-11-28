@@ -21,6 +21,7 @@ import { RewardsTab } from './components/Rewards';
 import { WishesTab } from './components/Wishes';
 import { PairedAgreement } from './components/PairedAgreement';
 import { PrivateEntrance } from './components/PrivateEntrance';
+import { BeforePlay, ScreenVeil } from './components/Masquerade';
 import { pairedCopy } from './paired-copy';
 export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:number;refreshInbox:()=>void}}){
  const [importedIdeas,setImportedIdeas]=useState<Idea[]>([]);
@@ -224,7 +225,7 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
      wife?t('ממתינים לביצוע מרצון של הבעל; אפשר תמיד להשהות.','Waiting for your husband’s voluntary completion; pausing remains available.'):current.completionStyle==='simple'?t('אם מתאים לך וסיימת, בחר סיימתי לבדיקה. אפשר גם לבקש התאמה או לסרב.','If it suits you and you are finished, choose Done for review. You can also request adjustment or decline.'):t('אם מתאים לך, שתף ביצוע כתוב. אפשר גם לבקש התאמה או לסרב.','If it suits you, share a written completion. You can also request adjustment or decline.');
     const pausedByMe=!!(s&&u&&s.pauses.includes(u.id));
     const safetyButtons=!ended&&<>
-      <button type="button" className="quiet" aria-pressed={pausedByMe} onClick={()=>void runSafety(pausedByMe?'resume':'pause')}>{pausedByMe?t('שחרור ההשהיה שלי','Release my pause'):t('השהיה אישית','Pause my play')}</button>
+       <button type="button" className="pause-control" aria-pressed={pausedByMe} onClick={()=>void runSafety(pausedByMe?'resume':'pause')}>{pausedByMe?t('שחרור ההשהיה שלי','Release my pause'):t('השהיה אישית','Pause my play')}</button>
       {paired?<button type="button" className="danger" onClick={()=>{if(confirm(t('לעצור את המפגש לצמיתות? לא ניתן לחדש אותו.','Stop this session permanently? It cannot be resumed.')))void runSafety('stop');}}>{t('עצירה לצמיתות','Stop permanently')}</button>
       :<button type="button" className="danger" onClick={()=>setSheet({
         title:t('לשמור בארכיון ולהתחיל מחדש?','Archive and start a new session?'),
@@ -249,7 +250,11 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
        card?.focus();
      },0);
    };
-    return <BusyContext.Provider value={busy||unreconciled||unknownOutcome||!!(paired&&archiveLocked)}><>{!paired&&<header className="private-header"><a className="brand" href="/" aria-label={t('HER RULES — דף הבית','HER RULES home')}><bdi lang="en">HER RULES</bdi></a><div className="row"><button type="button" className="quiet" lang={lang==='he'?'en':'he'} onClick={()=>setLang(lang==='he'?'en':'he')}>{lang==='he'?'English':'עברית'}</button>{u&&<Button className="quiet" onClick={()=>{void run(async()=>{await api('/logout',{});setState(null);setDraft({title:'',text:'',points:5,secret:false});});}}>{t('יציאה','Sign out')}</Button>}</div></header>}
+     return <BusyContext.Provider value={busy||unreconciled||unknownOutcome||!!(paired&&archiveLocked)}><>{!paired&&<header className="private-header"><a className="brand" href="/" aria-label={t('HER RULES — דף הבית','HER RULES home')}><bdi lang="en">HER RULES</bdi></a><div className="header-controls">
+       <ScreenVeil t={t}/>
+       <button type="button" className="quiet" lang={lang==='he'?'en':'he'} onClick={()=>setLang(lang==='he'?'en':'he')}>{lang==='he'?'English':'עברית'}</button>
+       {u&&<Button className="quiet" onClick={()=>{void run(async()=>{await api('/logout',{});setState(null);setDraft({title:'',text:'',points:5,secret:false});});}}>{t('יציאה','Sign out')}</Button>}
+     </div></header>}
    <Shell className={[paired?'paired-game':u?'private-workspace':'private-entry-main',u?(wife?'role-wife':'role-husband'):'',s?.persona?`persona-${s.persona}`:'',contrast?'hc':'',!paired&&wife&&s&&tab==='dashboard'?'has-quick-bar':''].filter(Boolean).join(' ')||undefined}>
  <div role="status" aria-live="polite">{unreconciled?<p className="notice">{t('ממתינים לעדכון חדש מהשרת לפני פעולות נוספות. ננסה שוב אוטומטית; פעולות הבטיחות זמינות.','Waiting for a fresh server update before further actions. Retrying automatically; safety controls remain available.')}</p>:!online&&<p className="notice">{t('החיבור אינו עדכני. הפעולות דורשות שרת; מתבצע ניסיון רענון כל חמש שניות.','Connection is stale. Actions require the server; refreshing every five seconds.')}</p>}</div>
  {unknownOutcome&&<div className="notice" role="alert"><p>{t('ייתכן שהפעולה שפג לה הזמן תושלם גם אחרי רענון. אי אפשר לקבוע אם הושלמה; ניסיון חוזר עלול ליצור כפילות. מפתחות ניסיון חוזר אינם נשמרים לאחר טעינה מחדש. בדקו בזהירות לפני המשך. פעולות בטיחות נשארות זמינות.','The timed-out action may still complete after a refresh. Its outcome is unknown; repeating it can duplicate the action. Retry keys are lost on reload. Review carefully before continuing. Safety controls remain available.')}</p><button disabled={busy||unreconciled} onClick={()=>setUnknown(false)}>{t('אני מבינ/ה את הסיכון; פתיחת פעולות','I understand the risk; unlock actions')}</button></div>}
@@ -262,23 +267,25 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
         <label className="check"><input name="adult" type="checkbox" required/>{t('אני בגיר/ה (18+) ומשתתפ/ת מרצוני. לכל משתתף דפדפן וזהות נפרדים.','I am an adult (18+) participating freely. Each participant uses a separate browser and identity.')}</label>
       <Button className="primary">{t('כניסה','Enter')}</Button>
     </form>
-     <p className="private-entry-note">{t('כל כניסה לאותו תפקיד מחזירה לאותה זהות. שמרו על כתובת המשחק פרטית.','Each role keeps the same identity across browsers. Keep the game link private.')}</p>
+      <p className="private-entry-note">{t('חזרו מאותו דפדפן כדי להיכנס לתפקיד שלכם. שמרו על כתובת המשחק פרטית.','Use the same browser to return to your role. Keep the game link private.')}</p>
   </section></PrivateEntrance>:<>
    {paired&&state?.play&&<div className="paired-context"><h3><bdi>{state.play.title}</bdi></h3><p><bdi>{state.play.partner}</bdi> · {wife?t('התפקיד שלך: דום','Your role: Dom'):t('התפקיד שלך: סאב','Your role: Sub')} · <time dateTime={state.play.scheduledAt}><bdi>{date(new Date(state.play.scheduledAt).getTime())}</bdi></time></p></div>}
    {!paired&&<div className="account"><div className="private-identity"><h1 id="private-game-title" tabIndex={-1}>{t('המשחק שלנו','Our game')}</h1><span><bdi>{u.nickname??u.email}</bdi> · {wife?t('האישה · מנהלת המשחק','Wife · game director'):t('הבעל · משתתף','Husband · participant')}</span></div><span className={online?'badge':'badge warning'}>{online?t('מחובר','Connected'):t('ממתין לחיבור','Reconnecting')}</span><details className="private-preferences"><summary>{t('העדפות','Preferences')}</summary><p role="status">{notificationPermission==='granted'?t('התראות מופעלות','Notifications enabled'):notificationPermission==='denied'?t('התראות חסומות. אפשר לשנות בהגדרות האתר בדפדפן.','Notifications blocked. Change this in your browser’s site settings.'):notificationPermission==='unsupported'?t('הדפדפן אינו תומך בהתראות.','Notifications are not supported in this browser.'):t('התראות אינן מופעלות עדיין.','Notifications are not enabled yet.')}</p><div className="row">{notificationPermission==='default'&&<button type="button" className="quiet" onClick={()=>void Notification.requestPermission().then(setNotificationPermission).catch(()=>setNotificationPermission(Notification.permission))}>{t('הפעלת התראות','Enable notifications')}</button>}<button type="button" className="quiet" aria-pressed={contrast} onClick={toggleContrast}>{t('ניגודיות גבוהה','High contrast')}</button></div></details></div>}
    {!paired&&!u.pair_id?<section className="panel"><h2>{t('ממתינים לשחקן השני','Waiting for the second player')}</h2><p>{t('התפקיד שלך נשמר. השותף/ה פותח/ת את אותה כתובת ובוחר/ת בתפקיד השני; המשחק המשותף ייפתח אוטומטית. אין צורך בהזמנה או בקוד חיבור.','Your role is reserved. Your partner opens the same address and chooses the other role; the shared game opens automatically. No invitation or connection code is needed.')}</p></section>:<>
   {s&&<>
   {paired&&<p className="paired-status" id="paired-status" tabIndex={-1} role="status"><strong>{t('מצב המפגש','Session status')}: </strong><span>{state?.play?.state==='cancelled'?t('המפגש בוטל','Session cancelled'):state?.play?.state==='closed'?t('השיחה נסגרה','Conversation closed'):ended?label(s.status):held?t('מושהה','Paused'):s.started?t('פעיל','Active'):t('ממתין להסכמה','Awaiting consent')}</span></p>}
-  {paired&&!ended&&!s.started&&<PairedAgreement key={s.revision} session={s} viewer={u.id} dom={wife} online={online} t={t} run={run} action={action} withdraw={()=>void runSafety('agreement-withdraw',{revision:s.revision})}/>}
   <section className="panel next-step" aria-label={t('הצעד הבא','Next step')}>
-    <div className="row between"><h2>{t('הצעד הבא שלנו','Our next step')}</h2>{paired&&safetyButtons}</div>
+     <h2>{t('הצעד הבא שלנו','Our next step')}</h2>
     <p>{nextStep}</p>
     {ended&&<div className="row"><Button onClick={()=>document.getElementById('reflection-appreciation')?.focus()}>{t('לשיתוף על המפגש','Reflect on this session')}</Button></div>}
     {!paired&&play&&wife&&!current&&<Button className="primary" onClick={openComposer}>{t('יצירת טיוטה חדשה','Draft a mission')}</Button>}
     {current&&tab!=='missions'&&<Button className={!paired&&!held&&!ended?'primary':undefined} onClick={()=>{if(!paired){showPrivateInvitation(current.id);return;}setTab('missions');setTimeout(()=>document.getElementById(`mission-${current.id}`)?.focus(),0);}}>{t('להזמנה הנוכחית','View current invitation')}</Button>}
-    {!paired&&!ended&&<div className="row private-safety">{safetyButtons}</div>}
+     {!ended&&<div className="session-safety">
+       <p>{t('לכל משתתף יש זכות לעצור או לקחת הפסקה.', 'Either person can take a break or stop.')}</p>
+       <div className="row">{safetyButtons}</div>
+     </div>}
   </section>
-   {paired&&!ended&&s.started&&<PairedAgreement key={s.revision} session={s} viewer={u.id} dom={wife} online={online} t={t} run={run} action={action} withdraw={()=>void runSafety('agreement-withdraw',{revision:s.revision})}/>}
+    {paired&&!ended&&<PairedAgreement key={s.revision} session={s} viewer={u.id} dom={wife} online={online} t={t} run={run} action={action} withdraw={()=>void runSafety('agreement-withdraw',{revision:s.revision})}/>}
    {paired&&!ended&&play&&wife&&!current&&<Button className="primary paired-compose" onClick={openComposer}>{t('יצירת טיוטה חדשה','Draft a mission')}</Button>}
     <nav ref={navRef} className={paired?undefined:'private-nav'} aria-label={t('אזורי המפגש','Session areas')}>{paired?<>
      {sections.slice(0,3).map(area)}
@@ -316,7 +323,8 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
    </div>}
    {(tab==='inbox'||tab==='updates')&&<InboxTab s={s} u={u} lang={lang} t={t} label={label} run={run} action={action}/>}
    {(tab==='history'||tab==='updates')&&<><HistoryTab s={s} lang={lang} t={t} label={label} displayName={displayName}/><TrophyCase s={s} wife={wife} open={true} t={t} date={date} run={run} action={action}/></>}
-  <details className="panel" aria-label={t('צ׳ק־אין משותף','Shared check-in')}><summary><h2>{t('איך אנחנו עכשיו?','How are we right now?')}</h2></summary><p>{t('לא חובה. שניכם רואים את התשובות; זו אינה הסכמה או תנאי למשחק. אפשר לעדכן גם בהשהיה.','Optional. Both see the answers; this is not consent or a requirement to play. Updates are welcome during holds.')}</p>
+   <BeforePlay t={t} community={!!paired}/>
+   <details className="panel" aria-label={t('צ׳ק־אין משותף','Shared check-in')}><summary><h2>{t('איך אנחנו עכשיו?','How are we right now?')}</h2></summary><p>{t('לא חובה. שניכם רואים את התשובות; זו אינה הסכמה או תנאי למשחק. אפשר לעדכן גם בהשהיה.','Optional. Both see the answers; this is not consent or a requirement to play. Updates are welcome during holds.')}</p>
     <div className="row">{[u.id,...Object.keys(s.checkIns??{}).filter(id=>id!==u.id)].map(id=>{const entry=s.checkIns?.[id];return <p key={id}><strong>{displayName(id)}</strong>: {entry?`${entry.minutes} ${t('דקות','minutes')} · ${t('אנרגיה','Energy')}: ${label(entry.energy)} · ${t('מצב רוח','Mood')}: ${label(entry.mood)}`:t('עדיין לא שותף','Not shared yet')}</p>;})}{!Object.keys(s.checkIns??{}).some(id=>id!==u.id)&&<p><strong>{t('השותף/ה','Partner')}</strong>: {t('עדיין לא שותף','Not shared yet')}</p>}</div>
     <form onSubmit={e=>{e.preventDefault();void run(()=>action('checkin',checkIn));}}><fieldset disabled={busy||unreconciled||ended}><legend>{t('הצ׳ק־אין שלי','My check-in')}</legend><div className="row">
       <label>{t('דקות פנויות','Available minutes')}<input type="number" min={1} max={1440} step={1} required value={checkIn.minutes} onChange={e=>setCheckIn({...checkIn,minutes:Number(e.target.value)})}/></label>

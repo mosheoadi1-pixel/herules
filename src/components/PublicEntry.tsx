@@ -216,7 +216,7 @@ export function PublicEntry({ lang, providers }: { lang: 'he' | 'en'; providers:
     </form>
     <button type="button" className="quiet" disabled={busy} onClick={() => { moveFocus.current = true; setPending(''); setError(''); setExpired(false); }}>{t('entryRestart')}</button>
   </section>;
-  return <PublicEntrance t={t}>
+  return <PublicEntrance t={t} lang={lang}>
     <section id="public-sign-in" className="public-auth-card entrance-sign-in" ref={signIn} tabIndex={-1} aria-labelledby="public-sign-in-title">
       <div className="entrance-sign-in-head"><h2 id="public-sign-in-title">{t('title')}</h2><span>{t('entranceAdults')}</span></div>
       <p>{t('entranceSignInNote')}</p>

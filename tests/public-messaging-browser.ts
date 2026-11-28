@@ -57,16 +57,12 @@ try {
   assert.ok(await signIn.evaluate((el: Element) => el === document.activeElement && getComputedStyle(el).outlineStyle === 'solid'));
   await noOverflow(entrance);
   if (screenshots) await entrance.screenshot({ path: join(screenshots, 'public-entrance-desktop-en.png'), fullPage: true, animations: 'disabled' });
-  const drift = () => (document.querySelector('.entrance-scene') as HTMLElement).style.getPropertyValue('--entrance-drift');
-  await entrance.waitForFunction(drift);
-  const startDrift = await entrance.evaluate(drift);
-  await entrance.evaluate(() => window.scrollBy(0, 120));
-  await entrance.waitForFunction((before: string) => {
-    const value = (document.querySelector('.entrance-scene') as HTMLElement).style.getPropertyValue('--entrance-drift');
-    return value !== before && Math.abs(parseFloat(value)) <= 18;
-  }, startDrift);
+  const curtain = (page: any) => page.locator('.masquerade-curtain').first();
+  const animation = (el: HTMLElement) => getComputedStyle(el).animationName;
+  assert.equal(await curtain(entrance).evaluate(animation), 'curtain-part');
   await entrance.getByRole('link', { name: text('entranceExplore') }).click();
-  await entrance.waitForFunction(() => document.querySelectorAll('.entrance-chapter-art.entrance-in-view').length === 3);
+  await entrance.getByText('Before you play', { exact: true }).click();
+  await entrance.getByText(/a swinging meetup/).waitFor();
   await entrance.getByRole('link', { name: text('entranceTop') }).click();
   assert.equal(await entrance.evaluate(() => document.activeElement?.id), 'public-sign-in');
   await entrance.route('**/api/public/auth/google/start', (route: any) => route.fulfill({ status: 503, json: { error: 'provider not configured' } }), { times: 1 });
@@ -96,6 +92,12 @@ try {
   await pool.query('UPDATE public_users SET verified_at=now() WHERE nickname=$1', ['Nova נובה']);
   await button(entrance, 'entryCheckStatus').press('Enter');
   await entrance.getByRole('heading', { name: 'Main room', exact: true }).waitFor();
+  await entrance.getByRole('button', { name: 'Cover screen', exact: true }).click();
+  const veil = entrance.getByRole('dialog', { name: 'Screen covered' });
+  await veil.waitFor();
+  await veil.getByRole('button', { name: 'Reveal screen', exact: true }).click();
+  await veil.waitFor({ state: 'hidden' });
+  await entrance.getByRole('heading', { name: 'Main room', exact: true }).waitFor();
   await entrance.route('**/api/public/logout', (route: any) => route.fulfill({ status: 503, json: { error: 'Failed to fetch' } }), { times: 1 });
   await button(entrance, 'signOut').click();
   await exact(entrance, text('msgNetwork')).waitFor();
@@ -110,10 +112,10 @@ try {
   await mobileSignIn.waitFor();
   assert.equal(await mobile.locator('html').getAttribute('dir'), 'rtl');
   assert.ok((await mobileSignIn.boundingBox()).y <= 756);
-  assert.equal(await mobile.locator('.entrance-scene').evaluate((el: HTMLElement) => el.style.getPropertyValue('--entrance-drift')), '');
+  assert.equal(await curtain(mobile).evaluate(animation), 'none');
   if (screenshots) await mobile.screenshot({ path: join(screenshots, 'public-entrance-mobile-he.png'), fullPage: true });
   await mobile.getByRole('link', { name: text('entranceExplore', 'he') }).click();
-  assert.equal(await mobile.locator('.entrance-in-view').count(), 0);
+  await mobile.getByRole('heading', { name: text('entrancePlay', 'he'), exact: true }).waitFor();
   await noOverflow(mobile);
   await mobile.route('**/api/public/config?include=providers', (route: any) => route.fulfill({ json: { mode: 'public', providers: { google: false, apple: false } } }));
   await mobile.reload();
@@ -126,7 +128,7 @@ try {
   await staticEntrance.goto(url);
   await staticEntrance.getByRole('link', { name: text('entranceExplore', 'he') }).click();
   await staticEntrance.getByRole('heading', { name: text('entrancePlay', 'he'), exact: true }).waitFor();
-  assert.equal(await staticEntrance.locator('.entrance-in-view').count(), 0);
+  assert.equal(await curtain(staticEntrance).evaluate(animation), 'curtain-part');
   await noOverflow(staticEntrance);
   await staticContext.close();
 

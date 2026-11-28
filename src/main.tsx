@@ -6,8 +6,10 @@ import { GameApp } from './GameApp';
 import './style.css';
 import { PublicEntry, type PublicProviders } from './components/PublicEntry';
 import { publicCopy } from './i18n';
+import { ScreenVeil } from './components/Masquerade';
 import './components/public-entrance.css';
 import './components/private-game.css';
+import './components/masquerade.css';
 
 function App(){
   const [mode,setMode]=useState<'private'|'public'|null>(null);
@@ -31,7 +33,10 @@ function App(){
   return <div className={mode==='public'?'public-shell':undefined}>
     <header className={mode==='public'?'public-header':undefined}>
       <a className="brand" href="/" aria-label={t('entranceHome')}><bdi lang="en">HER RULES</bdi></a>
-      <button type="button" className="quiet" lang={lang==='he'?'en':'he'} onClick={()=>setLang(lang==='he'?'en':'he')}>{lang==='he'?'English':'עברית'}</button>
+      <div className="header-controls">
+        {mode==='public'&&<ScreenVeil t={(he,en)=>lang==='he'?he:en}/>}
+        <button type="button" className="quiet" lang={lang==='he'?'en':'he'} onClick={()=>setLang(lang==='he'?'en':'he')}>{lang==='he'?'English':'עברית'}</button>
+      </div>
     </header>
     <main className={mode==='public'?'public-main':undefined}>
       {mode==='public'?<PublicEntry lang={lang} providers={providers}/>:configError?<div role="alert" className="notice"><p>{t('entranceConnectionError')}</p><button type="button" onClick={loadMode}>{t('entryRetry')}</button></div>:<p role="status">{t('entranceConnecting')}</p>}

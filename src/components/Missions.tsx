@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { Mission, Session, User } from '../../server/app';
 import { form, type Action, type Draft, type Run, type Translate } from '../app-shared';
 import { Button } from './Button';
+import { MaskMark } from './Masquerade';
 import { PinButton } from './Trophies';
 
 type MissionsTabProps = {
@@ -38,7 +39,7 @@ export function MissionsTab({ s, u, wife, play, paired, current, lang, t, label,
       <details className={focused?'current-invitation':'other-invitation'} open={focused?true:undefined}>
         <summary>{focused?t('ההזמנה הנוכחית','Current invitation'):<><bdi>{hidden?t('הזמנת הפתעה','Surprise invitation'):missionTitle(m)}</bdi>{m.chapter&&<> · {t('פרק','Chapter')}</>} · {label(m.status)}</>}</summary>
         <article className="panel invitation-card" id={`mission-${m.id}`} tabIndex={-1}>
-          <p className="invitation-status">{label(m.status)}</p>
+           <p className="invitation-status">{focused&&<MaskMark/>}{label(m.status)}</p>
           <h3><bdi>{hidden?t('הזמנת הפתעה','Surprise invitation'):missionTitle(m)}</bdi></h3>
           {hidden?<>{m.sealed?<p>{t(`ההזמנה חתומה במעטפה עד ${date(m.revealsAt??0)}.`,`This invitation is sealed until ${date(m.revealsAt??0)}.`)}</p>:<>{m.category&&<p>{t('קטגוריה','Category')}: <bdi>{m.category}</bdi></p>}<p>{t('חשיפה אינה הסכמה להשתתף.','Revealing does not mean accepting.')}</p></>}{m.status==='pending'&&<Button disabled={!play} onClick={()=>void run(()=>action('reveal',{mission:m.id}))}>{t('חשיפת ההזמנה','Reveal invitation')}</Button>}</>:<p className="preserve"><bdi>{missionBody(m)}</bdi></p>}
           {m.scheduledAt&&<p className="small">{t('זמן מסירה מתוכנן','Scheduled delivery')}: <bdi>{date(m.scheduledAt)}</bdi></p>}

@@ -36,10 +36,9 @@ const screenshotsWithContrast = async (page: any, name: string) => {
   const colors = await page.locator('.private-entrance .auth').evaluate((auth: HTMLElement) => {
     const enter = getComputedStyle(auth.querySelector('button')!);
     const note = getComputedStyle(auth.querySelector('.private-entry-note')!);
-    return [enter.color, enter.backgroundColor, note.color];
+    return [enter.color, enter.backgroundColor, note.color, getComputedStyle(auth).backgroundColor];
   });
-  // Check the note against the brightest stop of the auth background gradient.
-  const ratios = [ratio(colors[0], colors[1]), ratio(colors[2], 'rgb(52, 24, 21)')];
+  const ratios = [ratio(colors[0], colors[1]), ratio(colors[2], colors[3])];
   assert.ok(ratios.every(value => value >= 4.5), `Entry text contrast ${ratios}`);
   await capture(page, name);
 };
@@ -60,32 +59,33 @@ try {
   await Promise.all([wife.goto(url), husband.goto(url)]);
   await husband.locator('#private-entry-title').waitFor();
   assert.equal(await husband.locator('html').getAttribute('dir'), 'rtl');
-  assert.equal(await husband.locator('.private-artwork-frame').evaluate((frame: HTMLElement) => getComputedStyle(frame).animationName), 'none');
-  assert.equal(await husband.locator('.private-artwork').getAttribute('data-revealed'), null);
+  const curtain = (page: any) => page.locator('.masquerade-curtain').first();
+  const animation = (el: HTMLElement) => getComputedStyle(el).animationName;
+  assert.equal(await curtain(husband).evaluate(animation), 'none');
   await screenshotsWithContrast(husband, 'private-entry-375-he');
   await button(wife, 'English').click();
   await button(wife, 'Enter').waitFor();
   await screenshotsWithContrast(wife, 'private-entry-desktop-en');
-  await wife.waitForFunction(() => document.querySelector<HTMLElement>('.private-artwork')?.style.getPropertyValue('--private-drift'));
-  // Scroll in a shorter desktop viewport so the visual-only movement is observable.
-  await wife.setViewportSize({ width: 1200, height: 580 });
-  await wife.waitForFunction(() => scrollY === 0 && document.documentElement.scrollHeight > innerHeight);
-  const before = await wife.locator('.private-artwork').evaluate((scene: HTMLElement) => scene.style.getPropertyValue('--private-drift'));
-  await wife.evaluate(() => scrollBy(0, 85));
-  await wife.waitForFunction((previous: string) => {
-    const next = document.querySelector<HTMLElement>('.private-artwork')?.style.getPropertyValue('--private-drift') ?? '';
-    return next && next !== previous && Math.abs(parseFloat(next)) <= 14;
-  }, before);
+  assert.equal(await curtain(wife).evaluate(animation), 'curtain-part');
   await wife.emulateMedia({ reducedMotion: 'reduce' });
-  await wife.waitForFunction(() => !document.querySelector<HTMLElement>('.private-artwork')?.style.getPropertyValue('--private-drift'));
-  await wife.setViewportSize({ width: 1365, height: 900 });
-  await wife.evaluate(() => scrollTo(0, 0));
-  const staticPage = await desktop.newPage();
-  await staticPage.addInitScript(() => Reflect.deleteProperty(window, 'IntersectionObserver'));
-  await staticPage.goto(url);
-  await staticPage.locator('.private-artwork').waitFor();
-  assert.equal(await staticPage.locator('.private-artwork').getAttribute('data-revealed'), null);
-  await staticPage.close();
+  assert.equal(await curtain(wife).evaluate(animation), 'none');
+
+  const cover = button(wife, 'Cover screen');
+  await cover.press('Enter');
+  const veil = wife.getByRole('dialog', { name: 'Screen covered' });
+  await veil.waitFor();
+  assert.ok(await veil.evaluate((el: HTMLElement) => {
+    const bounds = el.getBoundingClientRect();
+    return bounds.left === 0 && bounds.top === 0 && bounds.width === innerWidth && bounds.height === innerHeight
+      && el.contains(document.elementFromPoint(1, 1));
+  }));
+  await button(wife, 'Enter').evaluate((el: HTMLElement) => el.focus());
+  assert.ok(await button(wife, 'Reveal screen').evaluate((el: Element) => el === document.activeElement));
+  await wife.keyboard.press('Escape');
+  assert.equal(await veil.isVisible(), true);
+  await button(wife, 'Reveal screen').press('Enter');
+  await veil.waitFor({ state: 'hidden' });
+  assert.ok(await cover.evaluate((el: Element) => el === document.activeElement));
 
   for (const [page, names] of [[wife, ['Enter']], [husband, ['כניסה', 'Enter']]] as const) {
     for (const name of names) {
@@ -205,7 +205,7 @@ try {
   assert.equal(await husband.evaluate(() => scrollY), 0);
   assert.equal((await husband.request.get(`${url}/api/state`)).status(), 401);
   assert.deepEqual(errors, []);
-  console.log('PASS private UX: desktop + 375px Hebrew/English, above-fold role entry, keyboard/focus, entry contrast, bounded motion/static fallback, role pairing, invitation choice, pause, review/points and sign-out');
+  console.log('PASS private UX: desktop + 375px Hebrew/English, above-fold role entry, keyboard/focus, entry contrast, reduced motion, screen veil, role pairing, invitation choice, pause, review/points and sign-out');
 } finally {
   if (browser) await browser.close();
   if (server) { server.closeAllConnections(); await new Promise<void>(resolve => server!.close(() => resolve())); }

@@ -1,0 +1,268 @@
+:root {
+  --masque-serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+}
+:root:lang(he) {
+  --masque-serif: "Noto Serif Hebrew", "David Libre", David, "Times New Roman", serif;
+  font-family: "Heebo", "Segoe UI", Arial, sans-serif;
+}
+
+:is(.public-header, .private-header) {
+  min-block-size: 4.5rem;
+  padding-block: max(.5rem, env(safe-area-inset-top)) .5rem;
+  padding-inline: clamp(1rem, 4vw, 3rem);
+  gap: 0 .75rem;
+  border-block-end: 1px solid var(--line);
+  flex-wrap: wrap;
+  align-items: center;
+}
+:is(.public-header, .private-header) .brand {
+  color: var(--ink);
+  font: 400 1.2rem Georgia, serif;
+  letter-spacing: .075em;
+}
+.header-controls { margin-inline-start: auto; flex-wrap: wrap; justify-content: end; }
+.header-controls button { font-size: .875rem; padding-inline: .5rem; }
+.veil-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+}
+:is(.veil-trigger, .before-play summary, .entrance-kicker, .private-kicker) svg {
+  inline-size: 1.5rem;
+  block-size: 1rem;
+  flex: none;
+}
+
+:is(.entrance-hero, .private-entrance) {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(1.5rem, 5vw, 4rem);
+}
+.private-entrance { padding-block-start: clamp(1rem, 5vw, 3.5rem); }
+:is(.entrance-copy, .private-entry-copy) { min-inline-size: 0; }
+:is(.entrance-kicker, .private-kicker) {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  color: var(--gold);
+  font-size: .875rem;
+  margin: 0 0 .5rem;
+}
+:is(.entrance-copy, .private-entry-copy) h1 {
+  font: 400 clamp(2.5rem, 4.6vw, 4.25rem)/1.05 var(--masque-serif);
+  letter-spacing: -.035em;
+  margin: 0;
+}
+:is(.entrance-copy, .private-entry-copy) h1:lang(he) {
+  letter-spacing: normal;
+  line-height: 1.13;
+}
+:is(.entrance-copy, .private-entry-copy) h1 span {
+  display: block;
+  font-size: .7em;
+  color: var(--gold);
+  margin-block-start: .125em;
+}
+:is(.entrance-lead, .private-lead) {
+  color: var(--muted);
+  line-height: 1.55;
+  max-inline-size: 42ch;
+  margin-block: .75rem 1rem;
+}
+.public-auth-card, .private-entrance .auth {
+  min-inline-size: 0;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--surface);
+  padding: clamp(.875rem, 2.5vw, 1.5rem);
+  scroll-margin-block: 1rem;
+}
+
+/* An invitation in a parted velvet curtain. Materials stay inside the artwork. */
+.masquerade-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  min-inline-size: 0;
+  aspect-ratio: 1.15;
+  border: 1px solid #67454b;
+  border-radius: 48% 48% .5rem .5rem / 28% 28% .5rem .5rem;
+  background: radial-gradient(ellipse at 50% 70%, #3b2027, #1a1317 68%);
+}
+.masquerade-curtain {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 42%;
+  background: repeating-linear-gradient(90deg, #1b1015 0%, #50242e 15%, #6f303b 22%, #361720 36%, #1b1015 46%);
+}
+.masquerade-curtain-left {
+  left: 0;
+  clip-path: polygon(0 0, 98% 0, 91% 17%, 77% 37%, 61% 53%, 37% 75%, 26% 100%, 0 100%);
+  --curtain-shift: 45%;
+}
+.masquerade-curtain-right {
+  right: 0;
+  scale: -1 1;
+  clip-path: polygon(0 0, 98% 0, 91% 17%, 77% 37%, 61% 53%, 37% 75%, 26% 100%, 0 100%);
+  --curtain-shift: -45%;
+}
+.masquerade-frame {
+  position: absolute;
+  inset: 5%;
+  border: 1px solid #dcb19461;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.masquerade-envelope {
+  position: relative;
+  container-type: inline-size;
+  display: grid;
+  place-items: center;
+  inline-size: 65%;
+  aspect-ratio: 1.6;
+  border: 1px solid #c38e79;
+  border-radius: .35rem;
+  background: linear-gradient(150deg, #8a5148, #532c30 73%);
+  box-shadow: 0 20px 36px #0c0809a6;
+  transform: rotate(-8deg);
+}
+.masquerade-fold {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(165deg, #ad6e60, #683338 75%);
+  clip-path: polygon(0 0, 100% 0, 50% 66%);
+}
+.masquerade-seal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 25%;
+  aspect-ratio: 1;
+  border: 1px solid #e1a68a;
+  border-radius: 50% 46% 48% 47%;
+  background: radial-gradient(circle at 38% 32%, #b1545a, #792d39 75%);
+  box-shadow: 0 4px 8px #251013ba, inset 0 0 0 .2rem #5e273596;
+  color: #ffe0be;
+}
+.masquerade-seal svg { inline-size: 70%; }
+.masquerade-inscription {
+  position: absolute;
+  inset-inline: .5rem;
+  inset-block-end: 7%;
+  color: #ffe4cb;
+  font: 400 clamp(.75rem, 6cqi, 1.45rem) var(--masque-serif);
+  text-align: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .masquerade-curtain { animation: curtain-part 680ms cubic-bezier(.2,.65,.3,1) both; }
+  @keyframes curtain-part {
+    from { translate: var(--curtain-shift) 0; }
+    to { translate: 0 0; }
+  }
+}
+
+.screen-veil[open] {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 1rem;
+  border: 0;
+  border-radius: 0;
+  background: #161719;
+  color: #f0eeeb;
+  box-shadow: none;
+}
+.screen-veil::backdrop { background: #161719; }
+.screen-veil-body { max-inline-size: 26rem; text-align: center; }
+.screen-veil-body h2 { font-size: 1.5rem; font-weight: 500; margin: 0; }
+.screen-veil-body p { color: #cbc8c4; margin-block: .75rem 1.25rem; }
+.screen-veil-body button { background: #303237; border-color: #93969d; color: #fff; }
+.screen-veil-body button:hover:not(:disabled) { background: #42454c; border-color: #cbcdd2; }
+
+.before-play {
+  min-inline-size: 0;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  padding: 0 1rem;
+  margin-block-end: 1rem;
+  background: var(--surface);
+}
+.before-play > summary {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-block-size: 48px;
+  padding-block: .5rem;
+  color: var(--gold);
+}
+.before-play > summary::after {
+  content: "";
+  inline-size: .45rem;
+  block-size: .45rem;
+  margin-inline-start: auto;
+  margin-inline-end: .25rem;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+.before-play[open] > summary::after { transform: rotate(225deg); }
+.before-play dl { display: grid; gap: .75rem; margin: 0 0 1rem; }
+.before-play dl > div { border-block-start: 1px solid var(--line); padding-block-start: .75rem; }
+.before-play dt { font-weight: 600; }
+.before-play dd { color: var(--muted); margin: .25rem 0 0; line-height: 1.55; }
+.session-safety {
+  border-block-start: 1px solid var(--line);
+  padding-block-start: .75rem;
+  margin-block-start: 1rem;
+}
+.session-safety p { color: var(--muted); font-size: .9375rem; margin: 0 0 .5rem; }
+.session-safety .row { flex-wrap: wrap; }
+.session-safety .pause-control { border-color: var(--gold); color: var(--gold); }
+.session-safety .pause-control[aria-pressed="true"] { background: var(--gold); color: var(--night); }
+
+:is(.private-workspace, .paired-game):not(.hc) .current-invitation > .invitation-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--gold);
+  box-shadow: none;
+}
+.current-invitation .invitation-status { display: flex; align-items: center; gap: .5rem; }
+.current-invitation .invitation-status svg { inline-size: 1.5rem; block-size: 1rem; }
+:is(.private-workspace, .paired-game):not(.hc) nav button {
+  border-radius: .5rem;
+}
+:is(.private-workspace, .paired-game):not(.hc) nav button[aria-current="page"] {
+  background: var(--raised);
+  color: var(--gold);
+  border-color: var(--line);
+  box-shadow: inset 0 -2px var(--gold);
+}
+.public-shell .paired-agreement > summary::after {
+  background: var(--raised);
+  border-color: var(--line);
+}
+
+@media (max-width: 47.99rem) {
+  :is(.entrance-hero, .private-entrance) { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  :is(.entrance-copy, .private-entry-copy) h1 { font-size: clamp(2.15rem, 8vw, 3.5rem); }
+  .masquerade-art { inline-size: 100%; aspect-ratio: 2.1; }
+  .masquerade-envelope { inline-size: min(45%, 15rem); }
+}
+@media (max-width: 25rem) {
+  :is(.public-header, .private-header) { gap: 0 .375rem; min-block-size: 3.75rem; }
+  :is(.public-header, .private-header) .brand { font-size: 1.05rem; }
+  .header-controls { gap: .125rem; }
+  .header-controls button { font-size: .8125rem; padding-inline: .375rem; }
+  .veil-trigger { gap: .25rem; }
+  .veil-trigger svg { inline-size: 1.125rem; }
+}
