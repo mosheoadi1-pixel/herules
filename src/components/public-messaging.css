@@ -46,6 +46,9 @@
 .msg-sidebar nav button:is(:hover, [aria-current]) small { color: var(--gold); }
 .msg-sidebar nav button:hover, .msg-sidebar nav button[aria-current] { background: var(--msg-incoming); border-color: var(--line); }
 .msg-sidebar nav button[aria-current] { box-shadow: inset 0 0 0 1px var(--gold); }
+.msg-sidebar nav .msg-person-result { display: flex; align-items: center; flex-wrap: wrap; gap: .2rem; }
+.msg-person-result > :first-child { flex: 1 1 7rem; }
+.msg-sidebar nav .msg-profile-action { inline-size: auto; align-content: center; color: var(--gold); font-size: .83rem; }
 .msg-sidebar label { font-size: .86rem; margin: 0; }
 .public-messaging :is(input, select) { inline-size: 100%; min-inline-size: 0; min-block-size: 44px; }
 .msg-pane { display: flex; flex-direction: column; }
@@ -137,6 +140,37 @@
 .public-messaging button { min-block-size: 44px; }
 .msg-play :focus-visible, #msg-play-heading:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .public-messaging :focus-visible { outline-offset: 1px; }
+.public-profile {
+  inline-size: min(calc(100% - 2rem), 36rem);
+  max-block-size: 88dvh;
+  padding: clamp(1rem, 4vw, 1.5rem);
+  color: var(--ink);
+  background: var(--night);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.public-profile::backdrop { background: rgb(0 0 0 / .72); }
+.public-profile-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: 0; }
+.public-profile-head h2 { margin: 0; color: var(--gold); }
+.public-profile-image { display: block; max-inline-size: 100%; max-block-size: 16rem; border-radius: .5rem; margin-block: .75rem; }
+.public-profile-form + .public-profile-form { border-block-start: 1px solid var(--line); margin-block-start: 1.25rem; }
+.public-profile-form .row { margin-block-start: .75rem; }
+.public-profile-form #profile-photo-hint { margin: 0; }
+.public-profile-form > button { margin-block-start: 1rem; }
+.public-profile button, .public-profile input { min-block-size: 44px; }
+.public-profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem 1rem; }
+.public-profile-form fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.public-profile-grid label { margin: 0; }
+.public-profile-grid :is(input, textarea) { inline-size: 100%; min-inline-size: 0; }
+.public-profile-grid textarea { resize: vertical; }
+.public-profile-grid dt { color: var(--muted); }
+.public-profile-grid dd { margin: .25rem 0 0; white-space: pre-wrap; text-align: start; }
+.public-profile-wide { grid-column: 1 / -1; }
+@media (max-width: 430px) {
+  .public-profile-grid { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 680px) {
   .public-messaging { grid-template-columns: minmax(0, 1fr); }
   .msg-sidebar { border-inline-end: 0; min-block-size: 18rem; }

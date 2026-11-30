@@ -9,6 +9,7 @@ import express from 'express';
 import pg from 'pg';
 import { startDatabase } from '../scripts/db/runtime.mjs';
 import { createApp } from '../server/app.ts';
+import { auditAccessibility } from './accessibility-audit.ts';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'C:/Users/ovadia/Downloadsold/agent/.venv/Lib/site-packages/playwright/driver/package');
@@ -45,6 +46,7 @@ const screenshotsWithContrast = async (page: any, name: string) => {
 
 try {
   const app = await createApp(pool, 'http://localhost:4194');
+  app.use('/legacy', express.static('legacy'));
   app.use(express.static('dist'));
   const listener = app.listen(0);
   server = listener;
@@ -58,6 +60,7 @@ try {
   for (const page of [wife, husband]) page.on('pageerror', (error: Error) => errors.push(error.message));
   await Promise.all([wife.goto(url), husband.goto(url)]);
   await husband.locator('#private-entry-title').waitFor();
+  await auditAccessibility(husband, 'Private entrance, Hebrew phone');
   assert.equal(await husband.locator('html').getAttribute('dir'), 'rtl');
   const curtain = (page: any) => page.locator('.masquerade-curtain').first();
   const animation = (el: HTMLElement) => getComputedStyle(el).animationName;
@@ -136,6 +139,7 @@ try {
   await next.getByRole('button', { name: 'Draft a mission', exact: true }).waitFor();
   await wife.getByText('There’s no active invitation.', { exact: true }).waitFor();
   await capture(wife, 'private-game-desktop-en');
+  await auditAccessibility(wife, 'Private dashboard, English desktop');
   await next.getByRole('button', { name: 'Draft a mission', exact: true }).press('Enter');
   const title = wife.getByLabel('Title', { exact: true });
   assert.ok(await title.evaluate((el: Element) => el === document.activeElement));
@@ -204,6 +208,29 @@ try {
   await focused(husband, 'private-entry-title');
   assert.equal(await husband.evaluate(() => scrollY), 0);
   assert.equal((await husband.request.get(`${url}/api/state`)).status(), 401);
+  const demo = await phone.newPage();
+  await demo.setViewportSize({ width: 320, height: 640 });
+  await demo.goto(`${url}/legacy/`);
+  await demo.getByRole('link', { name: 'Skip to main content' }).press('Enter');
+  await focused(demo, 'demo-content');
+  await demo.getByLabel('Session name', { exact: true }).waitFor();
+  await auditAccessibility(demo, 'Archived demo: session setup');
+  const views = demo.getByRole('navigation', { name: 'Demo views' });
+  await button(views, 'Her Command Center').press('Enter');
+  assert.equal(await button(views, 'Her Command Center').getAttribute('aria-current'), 'true');
+  assert.ok(await demo.getByRole('heading', { name: 'Her Command Center' }).evaluate((element: Element) => element === document.activeElement));
+  await demo.getByLabel('Category', { exact: true }).waitFor();
+  await auditAccessibility(demo, 'Archived demo: mission authoring');
+  await button(views, 'Agreements & Boundaries').press('Enter');
+  await demo.getByLabel('Proposed change', { exact: true }).waitFor();
+  await auditAccessibility(demo, 'Archived demo: boundaries');
+  await noOverflow(demo);
+  await demo.getByRole('link', { name: 'Accessibility statement' }).press('Enter');
+  const demoStatement = demo.getByRole('dialog', { name: 'Accessibility statement' });
+  await demoStatement.waitFor();
+  await demo.keyboard.press('Escape');
+  await demoStatement.waitFor({ state: 'hidden' });
+  assert.ok(await button(demo, 'Accessibility statement').evaluate((element: Element) => element === document.activeElement));
   assert.deepEqual(errors, []);
   console.log('PASS private UX: desktop + 375px Hebrew/English, above-fold role entry, keyboard/focus, entry contrast, reduced motion, screen veil, role pairing, invitation choice, pause, review/points and sign-out');
 } finally {

@@ -22,6 +22,7 @@ import { WishesTab } from './components/Wishes';
 import { PairedAgreement } from './components/PairedAgreement';
 import { PrivateEntrance } from './components/PrivateEntrance';
 import { BeforePlay, ScreenVeil } from './components/Masquerade';
+import { AccessibilityStatement, SkipToContent } from './components/Accessibility';
 import { pairedCopy } from './paired-copy';
 export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:number;refreshInbox:()=>void}}){
  const [importedIdeas,setImportedIdeas]=useState<Idea[]>([]);
@@ -250,12 +251,12 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
        card?.focus();
      },0);
    };
-     return <BusyContext.Provider value={busy||unreconciled||unknownOutcome||!!(paired&&archiveLocked)}><>{!paired&&<header className="private-header"><a className="brand" href="/" aria-label={t('HER RULES — דף הבית','HER RULES home')}><bdi lang="en">HER RULES</bdi></a><div className="header-controls">
+      return <BusyContext.Provider value={busy||unreconciled||unknownOutcome||!!(paired&&archiveLocked)}><>{!paired&&<><SkipToContent t={t}/><header className="private-header"><a className="brand" href="/" aria-label={t('HER RULES — דף הבית','HER RULES home')}><bdi lang="en">HER RULES</bdi></a><div className="header-controls">
        <ScreenVeil t={t}/>
        <button type="button" className="quiet" lang={lang==='he'?'en':'he'} onClick={()=>setLang(lang==='he'?'en':'he')}>{lang==='he'?'English':'עברית'}</button>
        {u&&<Button className="quiet" onClick={()=>{void run(async()=>{await api('/logout',{});setState(null);setDraft({title:'',text:'',points:5,secret:false});});}}>{t('יציאה','Sign out')}</Button>}
-     </div></header>}
-   <Shell className={[paired?'paired-game':u?'private-workspace':'private-entry-main',u?(wife?'role-wife':'role-husband'):'',s?.persona?`persona-${s.persona}`:'',contrast?'hc':'',!paired&&wife&&s&&tab==='dashboard'?'has-quick-bar':''].filter(Boolean).join(' ')||undefined}>
+      </div></header></>}
+    <Shell id={paired?undefined:'main-content'} tabIndex={paired?undefined:-1} className={[paired?'paired-game':u?'private-workspace':'private-entry-main',u?(wife?'role-wife':'role-husband'):'',s?.persona?`persona-${s.persona}`:'',contrast?'hc':'',!paired&&wife&&s&&tab==='dashboard'?'has-quick-bar':''].filter(Boolean).join(' ')||undefined}>
  <div role="status" aria-live="polite">{unreconciled?<p className="notice">{t('ממתינים לעדכון חדש מהשרת לפני פעולות נוספות. ננסה שוב אוטומטית; פעולות הבטיחות זמינות.','Waiting for a fresh server update before further actions. Retrying automatically; safety controls remain available.')}</p>:!online&&<p className="notice">{t('החיבור אינו עדכני. הפעולות דורשות שרת; מתבצע ניסיון רענון כל חמש שניות.','Connection is stale. Actions require the server; refreshing every five seconds.')}</p>}</div>
  {unknownOutcome&&<div className="notice" role="alert"><p>{t('ייתכן שהפעולה שפג לה הזמן תושלם גם אחרי רענון. אי אפשר לקבוע אם הושלמה; ניסיון חוזר עלול ליצור כפילות. מפתחות ניסיון חוזר אינם נשמרים לאחר טעינה מחדש. בדקו בזהירות לפני המשך. פעולות בטיחות נשארות זמינות.','The timed-out action may still complete after a refresh. Its outcome is unknown; repeating it can duplicate the action. Retry keys are lost on reload. Review carefully before continuing. Safety controls remain available.')}</p><button disabled={busy||unreconciled} onClick={()=>setUnknown(false)}>{t('אני מבינ/ה את הסיכון; פתיחת פעולות','I understand the risk; unlock actions')}</button></div>}
  {error&&<p className="error" role="alert">{error}<button className="quiet" onClick={()=>setError('')}>{t('סגירה','Dismiss')}</button></p>}
@@ -342,5 +343,5 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
     {sheet.steps&&<ol className="sheet-steps">{sheet.steps.map((step,index)=><li key={index}><strong>{step.offset}</strong> · {step.title}{step.text&&step.text!==step.title&&<p className="preserve small">{step.text}</p>}<span className="small">{step.points} {t('נק׳','pts')}</span></li>)}</ol>}
      <div className="row"><button type="button" autoFocus onClick={()=>setSheet(null)}>{t('ביטול','Cancel')}</button><button type="button" className={sheet.danger?'danger':'primary'} disabled={!sheet.danger&&(busy||unreconciled||unknownOutcome||!!(paired&&archiveLocked))} onClick={()=>{const confirm=sheet.onConfirm;setSheet(null);confirm();}}>{sheet.confirm}</button></div>
   </>}</dialog>
-   {!paired&&<footer><span>HER RULES · {t('הבחירה נשארת בידיים שלכם','Your choice, always')}</span><p>{t('ללא העלאת מדיה, התראות דחיפה או משחק מסתעף. אין הבטחת התראה כשהאפליקציה סגורה.','No media uploads, push notifications or branching gameplay. Delivery alerts are not guaranteed while the app is closed.')}</p><a href="/legacy/">{t('','Legacy local demo — simulated identities and consent')}</a></footer>}</Shell></></BusyContext.Provider>;
+    </Shell>{!paired&&<footer className="accessibility-footer"><span>HER RULES · {t('הבחירה נשארת בידיים שלכם','Your choice, always')}</span><p>{t('ללא העלאת מדיה, התראות דחיפה או משחק מסתעף. אין הבטחת התראה כשהאפליקציה סגורה.','No media uploads, push notifications or branching gameplay. Delivery alerts are not guaranteed while the app is closed.')}</p><a href="/legacy/">{t('הדגמה מקומית ישנה — זהויות והסכמה מדומות','Legacy local demo — simulated identities and consent')}</a><AccessibilityStatement t={t}/></footer>}</></BusyContext.Provider>;
 }

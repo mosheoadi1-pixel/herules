@@ -21,6 +21,8 @@ import { CAMERA_CONSENT_VERSION, VERIFICATION_CONSENT_VERSION } from '../src/ver
 import { VERIFICATION_ATTEMPTS_PER_DAY, VERIFICATION_MEDIA_MAX_ITEMS, cameraLivenessSchema, decodeImage, hasConsentVersion, hasVerificationConsent, legacyVerificationDirectory, loadVerificationMedia, purgeExpiredVerificationMedia, queueStalledVerificationReviews, requireVerified, retentionMs, storeVerificationMedia, type PublicVerifier, type PublicVerifierResult } from './public-verification.ts';
 import { adminHashFromEnv, isPublicAdmin, publicEmailHash } from './public-admin.ts';
 import { MAIN_ROOM, ROOM_PAGE_MAX, ROOM_POSTS_PER_TEN_MINUTES, activeRoomGrant, messagingNickname, messagingVisible, refreshMessaging, roomBody, roomHiddenIds, roomId, roomMessageSql, roomView } from './public-room.ts';
+import { profileAge, profilePhotoDescriptionLimit, profilePhotoMaxBytes, profileTextLimits, type ProfilePhoto } from '../src/public-profile.ts';
+import { decodeProfilePhoto } from './profile-photo.ts';
 import { CONVERSATION_COOLDOWN, CONVERSATION_MESSAGES_PER_TEN_MINUTES, CONVERSATION_PAGE_MAX, conversationBody, conversationMessageSql, conversationMessageView, conversationRowSql, conversationView, visibleConversation } from './public-conversations.ts';
 import { sessionAction, sessionActionExists, sessionProposal, sessionStart, sessionTransition, sessionView, sessionVisibleSql, validSessionStart } from './public-sessions.ts';
 import { pairedAgreement, pairedAgreementVersion, pairedGameBody, pairedGameOps, missionView, playAction, playSelect, playView, playVisibleSql, PLAY_MISSION_LIMIT, PLAY_PAGE_SIZE, type PlayMissionState } from './public-play.ts';
@@ -193,6 +195,8 @@ export async function createApp(pool: Pool, origin: string, providers: Partial<R
   await pool.query(await readFile(new URL('../db/013-public-play.sql', import.meta.url), 'utf8'));
   await pool.query(await readFile(new URL('../db/014-public-game.sql', import.meta.url), 'utf8'));
   await pool.query(await readFile(new URL('../db/015-public-verification-media.sql', import.meta.url), 'utf8'));
+  await pool.query(await readFile(new URL('../db/016-public-profiles.sql', import.meta.url), 'utf8'));
+  await pool.query(await readFile(new URL('../db/017-public-profile-photos.sql', import.meta.url), 'utf8'));
   const app = express(); app.disable('x-powered-by');
   app.set('trust proxy',process.env.TRUST_PROXY?.split(',').map(v=>v.trim())||false);
   // Public mode shows reviewer images as blob: object URLs; private mode keeps its existing policy.
@@ -207,8 +211,26 @@ export async function createApp(pool: Pool, origin: string, providers: Partial<R
     next();
   });
   const jsonBody = express.json({ limit: '16kb' }), mediaBody = express.json({ limit: '24mb' });
-  app.use((req, res, next) => (mode === 'public' && req.method === 'POST' && req.path === '/api/public/verification' ? mediaBody : jsonBody)(req, res, next));
+  const profilePhotoBody = express.json({ limit: '700kb' });
+  app.use((req, res, next) => {
+    const path = req.path.toLowerCase().replace(/\/$/, '');
+    const publicPost = mode === 'public' && req.method === 'POST';
+    const parser = publicPost && path === '/api/public/verification' ? mediaBody :
+      publicPost && path === '/api/public/profile/photo' ? profilePhotoBody : jsonBody;
+    return parser(req, res, next);
+  });
   app.use('/api',(req,res,next)=>{if(req.method==='POST'&&(!req.body||typeof req.body!=='object'||Array.isArray(req.body)))return res.status(400).json({error:'A JSON object is required'});next();});
+  const defaultAccessibilityEmail = '1dahanmeir1@gmail.com';
+  const accessibilityEmail = z.email().safeParse(process.env.HR_ACCESSIBILITY_EMAIL?.trim());
+  const accessibilityPhone = z.string().regex(/^\+?[\d ()-]{5,30}$/)
+    .refine(value => value.replace(/\D/g, '').length >= 5).safeParse(process.env.HR_ACCESSIBILITY_PHONE?.trim());
+  app.get('/api/accessibility', (_req, res) => {
+    res.json({
+      email: accessibilityEmail.data ?? defaultAccessibilityEmail,
+      phone: accessibilityPhone.data ?? null,
+      coordinator: process.env.HR_ACCESSIBILITY_COORDINATOR?.trim() || null,
+    });
+  });
   async function transaction<T>(fn: (c: PoolClient) => Promise<T>) {
     const c = await pool.connect();
     try { await c.query('BEGIN'); const result = await fn(c); await c.query('COMMIT'); return result; }
@@ -472,6 +494,80 @@ export async function createApp(pool: Pool, origin: string, providers: Partial<R
     const eligibleSub = async (c: PoolClient, viewerId: string, nickname: string) =>
       (await c.query(`SELECT t.id FROM public_users t WHERE t.nickname_key=$2 AND t.role='sub'
         AND t.verified_at IS NOT NULL AND ${messagingVisible('t.id')} FOR SHARE OF t`, [viewerId, nickname.toLowerCase()])).rows[0] ?? fail(404,'Recipient unavailable');
+
+    const profileDetails = z.strictObject({
+      ...Object.fromEntries(Object.entries(profileTextLimits).map(([field, limit]) => [
+        field, z.string().trim().max(limit).regex(/^[^\u0000\uD800-\uDFFF]*$/u).transform(value => value || undefined).optional(),
+      ])),
+      age: z.number().int().min(profileAge.min).max(profileAge.max).optional(),
+    });
+    const profileColumns = 't.nickname, t.profile_details AS details';
+    const profileWithPhoto = `${profileColumns}, p.version, p.description`;
+    const profileView = ({ nickname, details, version, description }: Record<string, unknown>) =>
+      ({ nickname, details, ...(version ? { photo: { version, description } } : {}) });
+    const profilePhotoJoin = 'LEFT JOIN public_profile_photos p ON p.public_user_id=t.id';
+    app.get('/api/public/profile', async (req, res) => {
+      const user = await roomUser(req);
+      const { rows } = await pool.query(`SELECT ${profileWithPhoto} FROM public_users t ${profilePhotoJoin} WHERE t.id=$1`, [user.id]);
+      res.json({ profile: profileView(rows[0] ?? fail(404, 'Profile unavailable')) });
+    });
+    app.post('/api/public/profile', async (req, res) => {
+      const user = await roomUser(req);
+      await rate(req, 'profile-write', 30, pool, user.id);
+      const details = profileDetails.parse(req.body);
+      const { rows } = await pool.query(`UPDATE public_users t SET profile_details=$2
+        WHERE t.id=$1 AND t.verified_at IS NOT NULL RETURNING ${profileColumns}`, [user.id, JSON.stringify(details)]);
+      res.json({ profile: rows[0] ?? fail(404, 'Profile unavailable') });
+    });
+    const readPeerProfile = async (req: Request, columns: string) => {
+      await rate(req, 'profile-read', 300);
+      const nickname = messagingNickname.parse(req.params.nickname).toLowerCase();
+      return messagingRead(async c => {
+        const user = await roomUser(req, c, true);
+        const { rows } = await c.query(`SELECT ${columns} FROM public_users t ${profilePhotoJoin}
+          WHERE t.nickname_key=$2 AND t.verified_at IS NOT NULL AND ${messagingVisible('t.id')}`, [user.id, nickname]);
+        return rows[0] ?? fail(404, 'Profile unavailable');
+      });
+    };
+    app.get('/api/public/profiles/:nickname', async (req, res) => {
+      res.json({ profile: profileView(await readPeerProfile(req, profileWithPhoto)) });
+    });
+    app.get('/api/public/profiles/:nickname/photo', async (req, res) => {
+      const version = uuid.optional().parse(req.query.v);
+      const row = await readPeerProfile(req, 'p.version, p.content_type, p.image_bytes');
+      if (!row.image_bytes || (version && row.version !== version)) fail(404, 'Profile unavailable');
+      res.type(row.content_type).send(row.image_bytes);
+    });
+    app.post('/api/public/profile/photo', async (req, res) => {
+      const user = await roomUser(req);
+      await rate(req, 'profile-photo-write', 30, pool, user.id);
+      const body = z.discriminatedUnion('action', [
+        z.strictObject({ action: z.literal('remove') }),
+        z.strictObject({
+          action: z.literal('save'),
+          image: z.string().max(Math.ceil(profilePhotoMaxBytes / 3) * 4 + 32).optional(),
+          description: z.string().trim().max(profilePhotoDescriptionLimit).regex(/^[^\u0000\uD800-\uDFFF]*$/u),
+        }),
+      ]).parse(req.body);
+      const image = body.action === 'save' && body.image !== undefined ? decodeProfilePhoto(body.image) : undefined;
+      const photo = await transaction(async c => {
+        await roomUser(req, c, true);
+        if (body.action === 'remove') {
+          await c.query('DELETE FROM public_profile_photos WHERE public_user_id=$1', [user.id]);
+          return null;
+        }
+        if (!image) {
+          const { rows } = await c.query<ProfilePhoto>('UPDATE public_profile_photos SET description=$2 WHERE public_user_id=$1 RETURNING version,description', [user.id, body.description]);
+          return rows[0] ?? fail(404, 'Profile unavailable');
+        }
+        const { rows } = await c.query<ProfilePhoto>(`INSERT INTO public_profile_photos(public_user_id,version,content_type,image_bytes,description)
+          VALUES($1,$2,$3,$4,$5) ON CONFLICT(public_user_id) DO UPDATE SET
+          version=excluded.version,content_type=excluded.content_type,image_bytes=excluded.image_bytes,description=excluded.description
+          RETURNING version,description`, [user.id, randomUUID(), image.mime, image.bytes, body.description]);
+        return rows[0];
+      });
+      res.json({ photo });
+    });
 
     app.get('/api/public/directory', async (req,res) => {
       await rate(req,'room-read',300);

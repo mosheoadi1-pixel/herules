@@ -11,12 +11,14 @@ import pg from 'pg';
 import { startDatabase } from '../scripts/db/runtime.mjs';
 import { createApp } from '../server/app.ts';
 import { publicCopy } from '../src/i18n.ts';
+import { auditAccessibility } from './accessibility-audit.ts';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'C:/Users/ovadia/Downloadsold/agent/.venv/Lib/site-packages/playwright/driver/package');
 const directory = await mkdtemp(join(tmpdir(), 'her-rules-public-messaging-'));
 const db = await startDatabase(directory, 55451), pool = new pg.Pool({ connectionString: db.url });
 process.env.HR_MODE = 'public';
+delete process.env.HR_ACCESSIBILITY_EMAIL;
 delete process.env.ADMIN_HASH;
 process.env.HR_VERIFICATION_DIR = join(directory, 'verification');
 let browser: any, server: Server | undefined;
@@ -50,11 +52,24 @@ try {
   await entrance.getByRole('button', { name: 'English', exact: true }).click();
   const signIn = button(entrance, 'google');
   await signIn.waitFor();
+  await auditAccessibility(entrance, 'Public entrance, English desktop');
   assert.equal(await button(entrance, 'apple').count(), 0);
   assert.ok((await signIn.boundingBox()).height >= 44);
   assert.ok((await signIn.boundingBox()).y < 855);
   await entrance.keyboard.press('Tab');
   assert.ok(await signIn.evaluate((el: Element) => el === document.activeElement && getComputedStyle(el).outlineStyle === 'solid'));
+  const skip = entrance.getByRole('link', { name: 'Skip to main content', exact: true });
+  await skip.press('Enter');
+  assert.equal(await entrance.evaluate(() => document.activeElement?.id), 'main-content');
+  await entrance.getByRole('button', { name: 'Accessibility statement', exact: true }).press('Enter');
+  const statement = entrance.getByRole('dialog', { name: 'Accessibility statement' });
+  const accessibilityEmail = statement.getByRole('link', { name: '1dahanmeir1@gmail.com' });
+  await accessibilityEmail.waitFor();
+  assert.equal(await accessibilityEmail.getAttribute('href'), 'mailto:1dahanmeir1@gmail.com');
+  await auditAccessibility(entrance, 'Accessibility statement');
+  await entrance.keyboard.press('Escape');
+  await statement.waitFor({ state: 'hidden' });
+  await entrance.evaluate(() => scrollTo(0, 0));
   await noOverflow(entrance);
   if (screenshots) await entrance.screenshot({ path: join(screenshots, 'public-entrance-desktop-en.png'), fullPage: true, animations: 'disabled' });
   const curtain = (page: any) => page.locator('.masquerade-curtain').first();
@@ -70,6 +85,7 @@ try {
   await exact(entrance, text('errProvider')).waitFor();
   await signIn.press('Enter');
   await entrance.getByRole('heading', { name: text('finish'), exact: true }).waitFor();
+  await auditAccessibility(entrance, 'Public registration');
   assert.equal(await entrance.evaluate(() => document.activeElement?.tagName), 'H1');
   assert.equal(await entrance.evaluate(() => location.hash), '', 'registration token is removed from the URL');
   assert.equal(await entrance.getByLabel(text('role'), { exact: true }).inputValue(), '');
@@ -82,6 +98,7 @@ try {
   await entrance.getByLabel(text('gender'), { exact: true }).selectOption('other');
   await button(entrance, 'finish').press('Enter');
   await entrance.getByRole('heading', { name: text('verifyTitle'), exact: true }).waitFor();
+  await auditAccessibility(entrance, 'Age verification');
   assert.equal(await entrance.evaluate(() => document.activeElement?.tagName), 'H1');
   assert.equal(await button(entrance, 'consentAccept').isVisible(), true);
   await pool.query(`INSERT INTO public_verifications(id,public_user_id,method,status)
@@ -110,6 +127,7 @@ try {
   await mobile.goto(url);
   const mobileSignIn = mobile.getByRole('button', { name: text('google', 'he'), exact: true });
   await mobileSignIn.waitFor();
+  await auditAccessibility(mobile, 'Public entrance, Hebrew phone');
   assert.equal(await mobile.locator('html').getAttribute('dir'), 'rtl');
   assert.ok((await mobileSignIn.boundingBox()).y <= 756);
   assert.equal(await curtain(mobile).evaluate(animation), 'none');
@@ -121,6 +139,8 @@ try {
   await mobile.reload();
   await exact(mobile, text('entranceUnavailable', 'he')).waitFor();
   assert.equal(await mobileSignIn.count(), 0);
+  await mobile.setViewportSize({ width: 320, height: 640 });
+  await noOverflow(mobile);
   await mobileContext.close();
   const staticContext = await browser.newContext({ viewport: { width: 375, height: 800 } });
   await staticContext.addInitScript(() => { Reflect.deleteProperty(window, 'IntersectionObserver'); });
@@ -150,6 +170,7 @@ try {
     return page;
   };
   const d = await memberPage(dom), s = await memberPage(sub), o = await memberPage(outside, true);
+  await auditAccessibility(d, 'Room and inbox');
   const room = (page: any, id: string, lang = 'en') => page.getByLabel(text('msgRooms', lang), { exact: true }).selectOption(id);
   const thread = (page: any, nickname: string) => page.getByRole('navigation', { name: text('convTitle') }).getByRole('button', { name: new RegExp(nickname) });
   const transcript = (page: any) => page.getByRole('list', { name: text('msgTranscript') });
@@ -254,6 +275,24 @@ try {
   assert.equal(await button(d, 'sessionInvite').count(), 0);
   await directoryPeople.getByRole('button', { name: `${sub.nickname} ${text('msgOpenChat')}` }).waitFor();
 
+  await button(d, 'profileMine').click();
+  const editor = d.getByRole('dialog', { name: text('profileMine') });
+  assert.equal(await editor.getByLabel(text('nickname')).inputValue(), dom.nickname);
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4eELjRIocA4QCAC/jBjcWq1a5AAAAAElFTkSuQmCC', 'base64');
+  await editor.getByLabel(text('profilePhotoChoose')).setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: png });
+  await editor.getByLabel(text('profilePhotoDescription')).fill('A sample photograph');
+  await button(editor, 'profilePhotoSave').click();
+  await exact(editor, text('profilePhotoSaved')).waitFor();
+  assert.ok(await editor.getByRole('img', { name: 'A sample photograph' }).evaluate((image: HTMLImageElement) => image.decode().then(() => image.naturalWidth > 0)));
+  await auditAccessibility(d, 'Edit profile and photo');
+  await editor.getByLabel(text('profile_about')).fill('Coffee, books, and weekend hikes.');
+  await button(editor, 'profileSave').click();
+  await exact(editor, text('profileSaved')).waitFor();
+  await d.keyboard.press('Escape');
+  await editor.waitFor({ state: 'hidden' });
+  assert.equal(await button(d, 'profileMine').evaluate((el: Element) => el === document.activeElement), true);
+  assert.equal(await d.getByRole('region', { name: text('msgTitle'), exact: true }).count(), 1);
+
   // Respond from the same surface on a 375px Hebrew-first layout.
   await s.setViewportSize({ width: 375, height: 800 });
   await s.getByRole('button', { name: 'עברית', exact: true }).click();
@@ -262,14 +301,29 @@ try {
   const searchHe = s.getByLabel(text('msgSearch', 'he'));
   await searchHe.fill('Guest');
   await exact(s, text('msgChatUnavailable', 'he')).waitFor();
-  assert.equal(await s.getByRole('navigation', { name: text('msgPeople', 'he') }).getByRole('button').count(), 0);
+  const guestProfile = s.getByRole('button', { name: `${text('profileView', 'he')}: ${outside.nickname}`, exact: true });
+  await guestProfile.click();
+  const guestDialog = s.getByRole('dialog', { name: outside.nickname });
+  await exact(guestDialog, text('profileEmpty', 'he')).waitFor();
+  await s.keyboard.press('Escape');
+  await guestDialog.waitFor({ state: 'hidden' });
   await searchHe.fill('Dana');
+  await s.getByRole('button', { name: `${text('profileView', 'he')}: ${dom.nickname}`, exact: true }).click();
+  const danaProfile = s.getByRole('dialog', { name: dom.nickname });
+  await exact(danaProfile, 'Coffee, books, and weekend hikes.').waitFor();
+  await danaProfile.getByRole('img', { name: 'A sample photograph' }).waitFor();
+  await auditAccessibility(s, 'Read another member’s profile, Hebrew phone');
+  assert.equal(await danaProfile.getByText(text('profile_age', 'he'), { exact: true }).count(), 0);
+  assert.ok(await danaProfile.evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth));
+  await s.keyboard.press('Escape');
+  await danaProfile.waitFor({ state: 'hidden' });
   const openHe = s.getByRole('button', { name: `${dom.nickname} ${text('msgOpenChat', 'he')}`, exact: true });
   await openHe.press('Enter');
   assert.equal(await s.evaluate(() => document.activeElement?.id), 'msg-heading');
   assert.equal(await s.locator('#msg-heading bdi').textContent(), dom.nickname);
   const consent = s.getByRole('region', { name: text('convIncoming', 'he') });
   await exact(consent, 'A private note not for outsiders').waitFor();
+  await auditAccessibility(s, 'Incoming chat request, Hebrew phone');
   assert.equal(await s.getByLabel(text('convCompose', 'he')).count(), 0);
   assert.equal(await exact(o, 'A private note not for outsiders').count(), 0);
   assert.equal(await thread(o, dom.nickname).count(), 0);
@@ -277,6 +331,12 @@ try {
   await s.getByLabel(text('convCompose', 'he')).fill('A reply with consent');
   await s.getByRole('button', { name: text('roomSend', 'he'), exact: true }).click();
   await exact(d, 'A reply with consent').waitFor();
+  await button(d, 'profileMine').click();
+  await button(editor, 'profilePhotoRemove').click();
+  await exact(editor, text('profilePhotoRemoved')).waitFor();
+  assert.equal(await editor.getByRole('img', { name: 'A sample photograph' }).count(), 0);
+  assert.ok(await editor.getByLabel(text('profilePhotoChoose')).evaluate((field: HTMLElement) => field === document.activeElement));
+  await button(editor, 'profileClose').click();
   await directoryPeople.getByRole('button', { name: `${sub.nickname} ${text('msgOpenChat')}` }).click();
   assert.equal(await d.getByLabel(text('sessionTitle')).count(), 0);
   await button(d, 'sessionInvite').click();
@@ -302,6 +362,7 @@ try {
   await card.getByRole('button', { name: text('sessionSendCounter', 'he'), exact: true }).click();
   const desktopCard = d.getByRole('article').filter({ has: d.getByRole('heading', { name: 'Planning שעה' }) });
   await exact(desktopCard, text('sessionCountered')).waitFor();
+  await auditAccessibility(d, 'Session negotiation');
   await button(desktopCard, 'convAccept').click();
   await exact(card, text('sessionAccepted', 'he')).waitFor();
   assert.equal(await exact(o, 'A reply with consent').count(), 0);
@@ -326,6 +387,7 @@ try {
   const playButtonHe = (name: string) => s.getByRole('button', { name, exact: true });
   const playButtonEn = (name: string) => d.getByRole('button', { name, exact: true });
   await exact(s, 'ממתין להסכמה').waitFor();
+  await auditAccessibility(s, 'Paired play consent, Hebrew phone');
   if(process.env.HR_REVIEW_SCREENSHOTS)await s.screenshot({path:join(process.env.HR_REVIEW_SCREENSHOTS,'paired-consent-375-he.png')});
   assert.equal(await playButtonEn('Draft a mission').count(),0);
   await playButtonHe('קראתי ואני מסכימ/ה לשחק').press('Enter');

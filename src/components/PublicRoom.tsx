@@ -5,9 +5,9 @@ import { ChatComposer, ChatFeedback, ChatTranscript, useChatAction, useChatRead,
 
 type RoomMessage = { id: string; authorId: string; nickname: string; targetNickname: string | null; body: string | null; removed: boolean; createdAt: string };
 
-export function PublicRoom({ id, room, me, role, isAdmin, revision, visibility, onChanged, onVisibilityChanged, ...copy }: ChatCopy & {
+export function PublicRoom({ id, room, me, role, isAdmin, revision, visibility, onChanged, onVisibilityChanged, onProfile, ...copy }: ChatCopy & {
   id: string; room?: Room; me: string; role: string; isAdmin: boolean; revision: number; visibility: number;
-  onChanged: () => void; onVisibilityChanged: () => void;
+  onChanged: () => void; onVisibilityChanged: () => void; onProfile: (nickname: string) => void;
 }) {
   const { t, errorText } = copy, path = `/public/rooms/${id}`;
   const snapshot = useChatRead<RoomMessage[]>(path, 'messages', revision, visibility);
@@ -47,7 +47,7 @@ export function PublicRoom({ id, room, me, role, isAdmin, revision, visibility, 
   return <>
     <ChatFeedback error={error || (snapshot?.error && errorText(snapshot.error))} notice={notice} />
     {!snapshot?.error && <ChatTranscript key={visibility} {...copy} messages={snapshot?.value?.map(message => ({ ...message, mine: message.authorId === me }))}
-      empty={t('roomEmpty')} isAdmin={isAdmin} busy={busy} onBlock={block} onAction={(action, reason, complete) => {
+      empty={t('roomEmpty')} isAdmin={isAdmin} busy={busy} onBlock={block} onProfile={onProfile} onAction={(action, reason, complete) => {
         const url = action.kind === 'report' ? `/public/room/messages/${action.id}/report` : `/public/admin/room/messages/${action.id}/remove`;
         void run(() => api(url, { reason }), complete, action.kind === 'report' ? 'roomReported' : 'roomRemovedDone');
       }} />}

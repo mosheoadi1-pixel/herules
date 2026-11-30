@@ -4,6 +4,7 @@ import { api } from '../api';
 import { PublicRoom } from './PublicRoom';
 import { PublicConversations, stateKeys, type Conversation, type ConversationDetail } from './PublicConversations';
 import { PublicPlay } from './PublicPlay';
+import { ProfileDialog } from './PublicProfile';
 import { useChatRead, type ChatCopy, type Room } from './PublicChatParts';
 import './public-messaging.css';
 
@@ -123,6 +124,7 @@ export function PublicMessaging({ me, role, isAdmin, onAuthLost, ...copy }: Chat
   const playFromHistory = () => window.history.state?.pairedPlayer === me ? window.history.state.play as string | null : undefined;
   const [play, setPlay] = useState<string | null | undefined>(playFromHistory);
   const [search, setSearch] = useState(''), [query, setQuery] = useState('');
+  const [profile, setProfile] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null), navigation = useRef<HTMLHeadingElement>(null);
   const playHeading = useRef<HTMLHeadingElement>(null), playOpener = useRef<HTMLElement | null>(null);
   const playTraversal = useRef(false);
@@ -220,12 +222,14 @@ export function PublicMessaging({ me, role, isAdmin, onAuthLost, ...copy }: Chat
       <nav aria-label={t(searching ? 'msgPeople' : 'convTitle')}>
         <p className="small" role="status">{searching ? (resultStatus ? t(resultStatus) : '') : !threads ? t('msgInboxLoading') : orderedThreads?.length === 0 ? t('convEmpty') : ''}</p>
         {(searching ? people?.error : threads?.error) && <p className="error" role="alert">{errorText(searching ? people?.error : threads?.error)}</p>}
-        <ul>{searching ? people?.value?.map(result => <li key={result.nickname}>
+        <ul>{searching ? people?.value?.map(result => <li className="msg-person-result" key={result.nickname}>
           {result.conversationId || result.canInvite ? <button type="button"
             aria-current={result.conversationId ? current('private', result.conversationId) : current('person', result.nickname)}
             onClick={() => choose(result.conversationId ? { kind: 'private', id: result.conversationId } : { kind: 'person', id: result.nickname })}>
             <bdi>{result.nickname}</bdi><small>{t(result.conversationId ? 'msgOpenChat' : 'msgInviteChat')}</small>
           </button> : <div className="msg-result-unavailable"><bdi>{result.nickname}</bdi><small>{t('msgChatUnavailable')}</small></div>}
+          <button type="button" className="msg-profile-action" aria-label={`${t('profileView')}: ${result.nickname}`}
+            aria-haspopup="dialog" onClick={() => setProfile(result.nickname)}>{t('profileView')}</button>
         </li>) : orderedThreads?.map(item => <li key={item.id}>
           <button type="button" aria-current={current('private', item.id)} onClick={() => choose({ kind: 'private', id: item.id })}>
             <bdi>{item.otherNickname}</bdi><small>{t(item.canAnswer ? 'convIncoming' : stateKeys[item.state])}</small>
@@ -238,10 +242,11 @@ export function PublicMessaging({ me, role, isAdmin, onAuthLost, ...copy }: Chat
       <div className="msg-head">
         <button type="button" className="quiet msg-back" onClick={() => choose(null)}>{t('msgBack')}</button>
         <h2 id="msg-heading" tabIndex={-1} ref={heading}>{title ? <bdi>{title}</bdi> : t(selected?.kind === 'person' ? 'msgInviteChat' : selected ? 'msgConversation' : 'msgChoose')}</h2>
+        {title && selected?.kind !== 'room' && <button type="button" className="quiet" aria-haspopup="dialog" onClick={() => setProfile(title)}>{t('profileView')}</button>}
       </div>
       {!selected && <p className="msg-empty">{t('msgChooseHint')}</p>}
       {selected?.kind === 'room' && <PublicRoom key={selected.id} {...copy} id={selected.id} room={room} me={me} role={role} isAdmin={isAdmin}
-        revision={updates.rooms[selected.id] ?? 0} visibility={visibility} onChanged={() => refreshRoom(selected.id)} onVisibilityChanged={invalidate} />}
+        revision={updates.rooms[selected.id] ?? 0} visibility={visibility} onChanged={() => refreshRoom(selected.id)} onVisibilityChanged={invalidate} onProfile={setProfile} />}
       {selected?.kind === 'private' && <PublicConversations key={selected.id} {...copy} id={selected.id} isAdmin={isAdmin}
         snapshot={detail} revision={updates.private} visibility={visibility} onChanged={refreshPrivate}
         onOpenPlay={openPlay} onDecision={() => heading.current?.focus({ preventScroll: true })} onBlocked={() => { invalidate(); choose(null); }} />}
@@ -262,6 +267,7 @@ export function PublicMessaging({ me, role, isAdmin, onAuthLost, ...copy }: Chat
         <PublicPlay {...copy} id={play} onPick={openPlay} revision={updates.private} visibility={visibility} />
       </>}
     </section>
+    {profile && <ProfileDialog key={profile} {...copy} nickname={profile} visibility={visibility} onClose={() => setProfile(null)} />}
   </section>;
 }
 

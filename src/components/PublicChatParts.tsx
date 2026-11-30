@@ -65,10 +65,11 @@ export function ChatComposer({ t, value, onInput, busy, onSubmit, privateChat = 
 type Bubble = { id: string; nickname: string; targetNickname?: string | null; mine: boolean; body: string | null; removed: boolean; createdAt: string; authorId?: string };
 type MessageAction = { kind: 'report' | 'remove'; id: string };
 
-export function ChatTranscript({ messages, isAdmin, busy, empty, onAction, onBlock, t, lang }: ChatCopy & {
+export function ChatTranscript({ messages, isAdmin, busy, empty, onAction, onBlock, onProfile, t, lang }: ChatCopy & {
   messages?: Bubble[]; isAdmin: boolean; busy: boolean; empty: string;
   onAction: (action: MessageAction, reason: string, complete: () => void) => void;
   onBlock?: (authorId: string) => void;
+  onProfile?: (nickname: string) => void;
 }) {
   const [action, setAction] = useState<MessageAction | null>(null), [reason, setReason] = useState('');
   const view = useRef<HTMLDivElement>(null), follow = useRef(true), reasonInput = useRef<HTMLInputElement>(null);
@@ -89,6 +90,7 @@ export function ChatTranscript({ messages, isAdmin, busy, empty, onAction, onBlo
           {!message.removed && (!message.mine || isAdmin) && <details className="msg-actions">
             <summary>{t('msgActions')}</summary>
             <div className="row">
+              {!message.mine && onProfile && <button type="button" aria-haspopup="dialog" onClick={() => onProfile(message.nickname)}>{t('profileView')}</button>}
               {!message.mine && <button type="button" disabled={busy} onClick={() => { setReason(''); setAction({ kind: 'report', id: message.id }); }}>{t('roomReport')}</button>}
               {!message.mine && message.authorId && onBlock && <button type="button" disabled={busy} onClick={() => onBlock(message.authorId!)}>{t('roomBlock')}</button>}
               {isAdmin && <button type="button" className="danger" disabled={busy} onClick={() => { setReason(''); setAction({ kind: 'remove', id: message.id }); }}>{t('roomRemove')}</button>}

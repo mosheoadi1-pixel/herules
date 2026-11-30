@@ -4,8 +4,16 @@ let state=load()||{session:null,missions:[],activity:[],points:0,rules:null,paus
 function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
 function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
 function log(s){state.activity.unshift({t:new Date().toLocaleString(),s});state.activity=state.activity.slice(0,80)}
-function toast(s){const t=$("toast");t.textContent=s;t.style.display="block";setTimeout(()=>t.style.display="none",2400)}
-function show(view){document.querySelectorAll("[id^=view-]").forEach(x=>x.classList.add("hidden"));$("view-"+view).classList.remove("hidden");document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===view))}
+function toast(s){const t=$("toast");t.textContent=s;$("demo-status").textContent=s;t.style.display="block";setTimeout(()=>t.style.display="none",2400)}
+function show(view){
+  document.querySelectorAll("[id^=view-]").forEach(section=>section.classList.toggle("hidden", section.id!=="view-"+view));
+  document.querySelectorAll(".nav button").forEach(button=>{
+    const active=button.dataset.view===view;
+    button.classList.toggle("active",active);
+    if(active)button.setAttribute("aria-current","true");else button.removeAttribute("aria-current");
+  });
+  $("view-"+view).querySelector("h2")?.focus();
+}
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));
 $("duration").addEventListener('change',()=>$("customDuration").classList.toggle("hidden",$("duration").value!=="custom"));
 function remaining(){if(!state.session||!state.session.endsAt)return "Open";if(state.paused||state.break)return "Paused";let ms=state.session.endsAt-Date.now();if(ms<=0)return "Expired";let h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000);return h>=24?Math.floor(h/24)+"d "+Math.floor(h%24)+"h":h+"h "+m+"m"}
