@@ -142,13 +142,19 @@ try {
   const snapshot = async () => (await sessions()).find(session => session.status === 'active')!;
   const session = await snapshot();
   // Disable the periodic fallback so this check can only pass with a live event.
-  await desktop.grantPermissions(['notifications'],{origin:url});
   await wife.addInitScript(()=>{
     const original=window.setInterval.bind(window);
     window.setInterval=((fn:TimerHandler,ms?:number,...args:unknown[])=>ms===5000?0:original(fn,ms,...args)) as typeof window.setInterval;
   });
   await wife.reload();
   await controls.waitFor();
+  const shortcut=button(wife,'Enable notifications');
+  await shortcut.waitFor();
+  assert.equal(await wife.locator('.private-preferences').evaluate((el:HTMLDetailsElement)=>el.open),false);
+  await desktop.grantPermissions(['notifications'],{origin:url});
+  await shortcut.click();
+  await shortcut.waitFor({state:'hidden'});
+  assert.equal(await wife.evaluate(()=>Notification.permission),'granted');
   await wife.evaluate(async()=>{
     await navigator.serviceWorker.ready;
     const post=ServiceWorker.prototype.postMessage;

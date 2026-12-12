@@ -205,6 +205,18 @@
 }
 .private-shell .account .warning::before { background: var(--gold); }
 .private-shell .private-alert-controls { margin-block: .625rem; }
+.private-shell .account .private-alert-shortcut {
+  display: inline-flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 44px;
+  border: 1px solid var(--gold);
+  color: var(--gold-pale);
+  background: var(--raised);
+}
+.private-shell .private-preferences[open] + .private-alert-shortcut { display: none; }
 .private-shell .private-live-notice {
   position: fixed;
   z-index: 30;

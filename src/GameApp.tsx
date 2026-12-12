@@ -310,11 +310,9 @@ export function GameApp({paired,protectedEntry}: {protectedEntry?:boolean;paired
        <span>{u.nickname&&u.nickname!==(wife?'Wife':'Husband')&&<><bdi>{u.nickname}</bdi> · </>}{wife?t('האישה · מנהלת המשחק','Wife · game director'):t('הבעל · משתתף','Husband · participant')}</span>
      </div>
      <span className={online?'badge':'badge warning'}>{online?t('מחובר','Connected'):t('ממתין לחיבור','Reconnecting')}</span>
-     <details className="private-preferences">
-       <summary>{t('העדפות','Preferences')}</summary>
-       {state&&<PrivateAlerts key={u.id} state={state} lang={lang} t={t} permission={notificationPermission} setPermission={setNotificationPermission}/>}
+     {state&&<PrivateAlerts key={u.id} state={state} lang={lang} t={t} permission={notificationPermission} setPermission={setNotificationPermission}>
        <button type="button" className="quiet" aria-pressed={contrast} onClick={toggleContrast}>{t('ניגודיות גבוהה','High contrast')}</button>
-     </details>
+     </PrivateAlerts>}
    </div>}
     {!paired&&!u.pair_id?<section className="panel"><h2>{t('ממתינים לשחקן השני','Waiting for the second player')}</h2><p>{wife?t('בקשי ממנו לפתוח את אותה כתובת ולבחור ״הבעל״. המשחק ייפתח לשניכם אוטומטית.','Ask him to open the same address and choose “Husband.” The game will open for you both automatically.'):t('בקש ממנה לפתוח את אותה כתובת ולבחור ״האישה״. המשחק ייפתח לשניכם אוטומטית.','Ask her to open the same address and choose “Wife.” The game will open for you both automatically.')}</p></section>:<>
   {s&&<>
