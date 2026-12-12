@@ -625,7 +625,7 @@ try{
  assert.deepEqual(await p.evaluate(()=>caches.keys()),[]);
  await p.goto('http://localhost:4180');await p.getByRole('button',{name:'English',exact:true}).waitFor();
  const cacheHeader=await p.evaluate(async()=>{const r=await fetch('/api/state');return r.headers.get('cache-control');});assert.equal(cacheHeader,'no-store');
- await upgrade.setOffline(true);await p.reload();await p.getByText('Offline. Reconnect to check authoritative state. Disconnecting never acknowledges a mission.',{exact:true}).waitFor();
+  await upgrade.setOffline(true);await p.reload();await p.getByText('Offline. Reconnect to check the latest state. Disconnecting never acknowledges a mission.',{exact:true}).waitFor();
  await upgrade.close();console.log('PASS PWA: old root worker replaced, old demo cache deleted, API no-store, safe offline navigation');
  const selected=(await pool.query('SELECT id FROM sessions')).rows[0].id;
   assert.equal((await x.request.get(`http://localhost:4180/api/sessions/${selected}`)).status(),401);
