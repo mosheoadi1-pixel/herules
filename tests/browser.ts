@@ -604,8 +604,8 @@ try{
      const nav=w.getByRole('navigation');
      const more=nav.locator('.private-nav-toggle');
      for(const [id,name] of [
-       ['missions',/^(Missions|משימות)$/],['dashboard',/^(Dashboard|לוח מעקב)$/],['messages',/^(Messages|שיחה)$/],
-       ['rewards',/^(Rewards & wishes|פרסים ומשאלות)$/],['inspiration',/^(Inspiration|השראה)$/],['updates',/^(Updates|עדכונים)/],
+        ['missions',/^(Tonight|הערב)$/],['dashboard',/^(Dashboard|לוח מעקב)$/],['messages',/^(Messages|שיחה)$/],
+        ['rewards',/^(Rewards & wishes|פרסים ומשאלות)$/],['inspiration',/^(Library|ספרייה)$/],['updates',/^(Updates|עדכונים)/],
      ] as const){
       const destination=nav.getByRole('button',{name});
       if(!await destination.isVisible()&&await more.isVisible())await more.click();
