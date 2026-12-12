@@ -21,6 +21,8 @@ import { RewardsTab } from './components/Rewards';
 import { WishesTab } from './components/Wishes';
 import { PairedAgreement } from './components/PairedAgreement';
 import { PrivateEntrance } from './components/PrivateEntrance';
+import { PrivateStory, type StoryPreset } from './components/PrivateStory';
+import './private-story.css';
 import { BeforePlay, ScreenVeil } from './components/Masquerade';
 import { AccessibilityStatement, SkipToContent } from './components/Accessibility';
 import { pairedCopy } from './paired-copy';
@@ -37,7 +39,9 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
   const [moreOpen,setMoreOpen]=useState(false);
    const [loadError,setLoadError]=useState('');
  const knownNotices=useRef<Set<string>|null>(null),noticeUser=useRef('');
-   const [tab,setTab]=useState('missions');
+    const [tab,setTab]=useState('missions');
+    const [closedBookmark,setClosedBookmark]=useState(()=>stored('hr-story-closed',''));
+    const [nextChapterOpen,setNextChapterOpen]=useState(false);
    const [inspiration,setInspiration]=useState<'library'|'punishments'>('library');
  const [now,setNow]=useState(Date.now());
  const [category,setCategory]=useState(''),[intensity,setIntensity]=useState(''),[tag,setTag]=useState(''),[query,setQuery]=useState(''),[onlyFavorites,setOnlyFavorites]=useState(false),[away,setAway]=useState(false);
@@ -202,16 +206,16 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
   const sendQuick=(body:Record<string,unknown>,preset?:string,done?:()=>void)=>{const at=quickAt?new Date(quickAt).getTime():NaN;if(Number.isFinite(at)&&at<=Date.now()){setError(pastMessage);return;}void run(()=>action('quick',{...body,lang,...(Number.isFinite(at)?{scheduledAt:at}:{})})).then(ok=>{if(ok){if(preset)recordQuickUse(preset,prefScope);done?.();}});};
  const date=(at:number)=>new Date(at).toLocaleString(lang==='he'?'he-IL':'en-GB');
    const displayName=(id:string)=>id==='server'?t('השרת','Server'):id===u?.id?t('אני','Me'):t('השותף/ה','Partner');
-    const sections=[['missions','משימות','Missions'],['dashboard','לוח מעקב','Dashboard'],
+     const sections=[paired?['missions','משימות','Missions']:['missions','הערב','Tonight'],['dashboard','לוח מעקב','Dashboard'],
       ...(paired?[['rewards','פרסים','Rewards'],['wishes','משאלות','Wishes'],
         ...(wife?[['library','ספריית השראה','Idea library'],['punishments','תוצאות משחק','Game outcomes']]:[]),
         ['messages','שיחה','Messages'],['inbox','תיבת עדכונים','Inbox'],['history','היסטוריה','History']]
-        :[['rewards','פרסים ומשאלות','Rewards & wishes'],...(wife?[['inspiration','השראה','Inspiration']]:[]),['messages','שיחה','Messages'],['updates','עדכונים','Updates']])];
-    const primaryAreas=['missions','messages','dashboard'];
+         :[['rewards','פרסים ומשאלות','Rewards & wishes'],...(wife?[['inspiration','ספרייה','Library']]:[]),['messages','שיחה','Messages'],['updates','עדכונים','Updates']])];
+     const primaryAreas=['missions','messages',wife?'inspiration':'dashboard'];
     const extraAreas=sections.filter(([id])=>!primaryAreas.includes(id));
     const currentExtra=extraAreas.find(([id])=>id===tab);
     const unread=s&&u?s.inbox.filter(n=>!n.readBy.includes(u.id)).length:0;
-    const area=([id,he,en]:string[])=><button type="button" key={id} aria-current={tab===id?'page':undefined} className={tab===id?'active':''} onClick={()=>{if(!paired&&primaryAreas.includes(id))setMoreOpen(false);setTab(id);setIntensity('');setTag('');setQuery('');setOnlyFavorites(false);setNoPrep(false);}}>{t(he,en)}{(id==='inbox'||id==='updates')&&unread>0&&<> (<bdi>{unread}</bdi>)</>}</button>;
+     const area=([id,he,en]:string[])=><button type="button" key={id} aria-current={tab===id?'page':undefined} className={tab===id?'active':''} onClick={()=>{if(!paired){if(primaryAreas.includes(id))setMoreOpen(false);if(id!=='missions')setComposerOpen(false);}setTab(id);setIntensity('');setTag('');setQuery('');setOnlyFavorites(false);setNoPrep(false);}}>{t(he,en)}{(id==='inbox'||id==='updates')&&unread>0&&<> (<bdi>{unread}</bdi>)</>}</button>;
    const Shell=paired?'div':'main';
     const nextStep=ended?(paired?t('אי אפשר להמשיך לשחק במפגש הזה. אפשר לעיין בהזמנות ובהיסטוריה.','This session can no longer be played. Invitations and history are available to review.'):t('המפגש הסתיים. אפשר לשתף מה היה נעים ומה נרצה לחזור עליו; מפגש חדש נפתח אוטומטית. ההזמנות וההיסטוריה נשארות לעיון.','This session has ended. Reflect on what felt good and what to repeat; a new session opens automatically. Invitations and history remain available.')):
     held?(s?.pauses.includes(u?.id??'')?t('ההשהיה שלך פעילה. רק לך אפשרות לשחרר אותה בכפתור הבטיחות; השהיית השותף/ה נשארת עצמאית.','Your pause is active. Only you can release it using the safety control; your partner’s pause stays independent.'):t('ממתינים לשותף/ה ששומר/ת על ההשהיה. רק מי שהשהה יכול לשחרר אותה.','Waiting on your partner’s pause. Only its owner can release it.')):
@@ -236,11 +240,21 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
         onConfirm:()=>void runSafety('restart'),
       })}>{t('ארכיון ומפגש חדש','Archive & new session')}</button>}
     </>;
-    const openComposer=()=>{
+     const openComposer=()=>{
       if(!paired)setMoreOpen(false);
       if(tab==='missions'&&composerOpen){document.querySelector<HTMLInputElement>('#mission-composer input')?.focus();return;}
      focusComposer.current=true;setTab('missions');setComposerOpen(true);
-   };
+    };
+     const chooseStoryPreset=({title,text}:StoryPreset)=>{
+       setDraft({title,text,points:5,secret:true,completionStyle:'simple',surprise:true,category:t('פרק מהספרייה','Library chapter')});
+       setEditing('');
+       openComposer();
+     };
+     const latestBookmark=recentApproved[0];
+     const favoriteStory=s?.pins?.find(pin=>pin.kind==='mission'&&s.missions.some(m=>m.id===pin.ref&&m.status==='approved'));
+     const favoriteInvitation=s?.missions.find(m=>m.id===favoriteStory?.ref);
+     const storyAvailable=!!(!paired&&wife&&play&&!current&&tab==='missions'&&!composerOpen);
+     const showBookmark=storyAvailable&&latestBookmark&&latestBookmark.id!==closedBookmark;
     const showPrivateInvitation=(id:string)=>{
       setMoreOpen(false);
      setTab('missions');
@@ -272,14 +286,14 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
   </section></PrivateEntrance>:<>
    {paired&&state?.play&&<div className="paired-context"><h3><bdi>{state.play.title}</bdi></h3><p><bdi>{state.play.partner}</bdi> · {wife?t('התפקיד שלך: דום','Your role: Dom'):t('התפקיד שלך: סאב','Your role: Sub')} · <time dateTime={state.play.scheduledAt}><bdi>{date(new Date(state.play.scheduledAt).getTime())}</bdi></time></p></div>}
    {!paired&&<div className="account"><div className="private-identity"><h1 id="private-game-title" tabIndex={-1}>{t('המשחק שלנו','Our game')}</h1><span><bdi>{u.nickname??u.email}</bdi> · {wife?t('האישה · מנהלת המשחק','Wife · game director'):t('הבעל · משתתף','Husband · participant')}</span></div><span className={online?'badge':'badge warning'}>{online?t('מחובר','Connected'):t('ממתין לחיבור','Reconnecting')}</span><details className="private-preferences"><summary>{t('העדפות','Preferences')}</summary><p role="status">{notificationPermission==='granted'?t('התראות מופעלות','Notifications enabled'):notificationPermission==='denied'?t('התראות חסומות. אפשר לשנות בהגדרות האתר בדפדפן.','Notifications blocked. Change this in your browser’s site settings.'):notificationPermission==='unsupported'?t('הדפדפן אינו תומך בהתראות.','Notifications are not supported in this browser.'):t('התראות אינן מופעלות עדיין.','Notifications are not enabled yet.')}</p><div className="row">{notificationPermission==='default'&&<button type="button" className="quiet" onClick={()=>void Notification.requestPermission().then(setNotificationPermission).catch(()=>setNotificationPermission(Notification.permission))}>{t('הפעלת התראות','Enable notifications')}</button>}<button type="button" className="quiet" aria-pressed={contrast} onClick={toggleContrast}>{t('ניגודיות גבוהה','High contrast')}</button></div></details></div>}
-   {!paired&&!u.pair_id?<section className="panel"><h2>{t('ממתינים לשחקן השני','Waiting for the second player')}</h2><p>{t('התפקיד שלך נשמר. השותף/ה פותח/ת את אותה כתובת ובוחר/ת בתפקיד השני; המשחק המשותף ייפתח אוטומטית. אין צורך בהזמנה או בקוד חיבור.','Your role is reserved. Your partner opens the same address and chooses the other role; the shared game opens automatically. No invitation or connection code is needed.')}</p></section>:<>
+    {!paired&&!u.pair_id?<section className="panel"><h2>{t('ממתינים לשחקן השני','Waiting for the second player')}</h2><p>{wife?t('בקשי ממנו לפתוח את אותה כתובת ולבחור ״הבעל״. הספרייה תיפתח לשניכם אוטומטית.','Ask him to open the same address and choose “Husband.” The library will open for you both automatically.'):t('בקש ממנה לפתוח את אותה כתובת ולבחור ״האישה״. הספרייה תיפתח לשניכם אוטומטית.','Ask her to open the same address and choose “Wife.” The library will open for you both automatically.')}</p><p className="storybook-note">{t('הפיות כבר סימנו דף. כשהספר ייפתח, היא תבחר איזה כלל להציע לערב.','The fairies have already marked a page. When the book opens, she’ll choose a rule to propose for tonight.')}</p></section>:<>
   {s&&<>
   {paired&&<p className="paired-status" id="paired-status" tabIndex={-1} role="status"><strong>{t('מצב המפגש','Session status')}: </strong><span>{state?.play?.state==='cancelled'?t('המפגש בוטל','Session cancelled'):state?.play?.state==='closed'?t('השיחה נסגרה','Conversation closed'):ended?label(s.status):held?t('מושהה','Paused'):s.started?t('פעיל','Active'):t('ממתין להסכמה','Awaiting consent')}</span></p>}
   <section className="panel next-step" aria-label={t('הצעד הבא','Next step')}>
      <h2>{t('הצעד הבא שלנו','Our next step')}</h2>
     <p>{nextStep}</p>
     {ended&&<div className="row"><Button onClick={()=>document.getElementById('reflection-appreciation')?.focus()}>{t('לשיתוף על המפגש','Reflect on this session')}</Button></div>}
-    {!paired&&play&&wife&&!current&&<Button className="primary" onClick={openComposer}>{t('יצירת טיוטה חדשה','Draft a mission')}</Button>}
+     {!paired&&play&&wife&&!current&&tab!=='missions'&&<Button className="primary" onClick={()=>setTab('missions')}>{t('בחירת הזמנה לערב','Choose tonight’s invitation')}</Button>}
     {current&&tab!=='missions'&&<Button className={!paired&&!held&&!ended?'primary':undefined} onClick={()=>{if(!paired){showPrivateInvitation(current.id);return;}setTab('missions');setTimeout(()=>document.getElementById(`mission-${current.id}`)?.focus(),0);}}>{t('להזמנה הנוכחית','View current invitation')}</Button>}
      {!ended&&<div className="session-safety">
        <p>{t('לכל משתתף יש זכות לעצור או לקחת הפסקה.', 'Either person can take a break or stop.')}</p>
@@ -302,7 +316,25 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
         {unread>0&&<><span className="private-nav-dot" aria-hidden="true"/><span className="sr-only"> · {t('יש עדכונים שלא נקראו','Unread updates')}</span></>}
       </button>
       <div id="private-nav-extra" className="private-nav-extra" data-expanded={moreOpen}>{extraAreas.map(area)}</div>
-    </>}</nav>
+     </>}</nav>
+     {showBookmark&&<section className="storybook storybook-bookmark" aria-labelledby="private-bookmark-title">
+       <p className="storybook-eyebrow">{t('סימנייה','Bookmark')}</p>
+       <h2 id="private-bookmark-title">{t('מה תרצי להוביל שוב?','What would you like to lead again?')}</h2>
+       <p><bdi>{latestBookmark.title}</bdi></p>
+       <div className="storybook-actions">
+         <PinButton s={s} kind="mission" target={latestBookmark.id} t={t} run={run} action={action}/>
+         <button type="button" aria-expanded={nextChapterOpen} aria-controls="private-next-chapter" onClick={()=>setNextChapterOpen(open=>!open)}>{t('הצצה לפרק הבא','Peek at the next chapter')}</button>
+         <button type="button" className="quiet" onClick={()=>{setClosedBookmark(latestBookmark.id);save('hr-story-closed',latestBookmark.id);setNextChapterOpen(false);requestAnimationFrame(()=>document.getElementById('private-next-page')?.focus());}}>{t('סגירת הספר','Close the book')}</button>
+       </div>
+       <p className="storybook-note" id="private-next-chapter" hidden={!nextChapterOpen}>{t('הפרק הבא: הדרקון שומר על הזמן. הפעם את בוחרת מתי הסיפור יתחיל.','Next chapter: The Dragon Keeps Time. This time, you choose when the story begins.')}</p>
+     </section>}
+     {storyAvailable&&<div id="private-next-page" tabIndex={-1}>
+       <PrivateStory t={t} onChoose={chooseStoryPreset} onWrite={openComposer}/>
+       {favoriteInvitation&&<section className="panel" aria-label={t('הזמנה אהובה','Favorite invitation')}>
+         <p><bdi>{lang==='he'?favoriteInvitation.title:favoriteInvitation.titleEn??favoriteInvitation.title}</bdi></p>
+         <Button type="button" onClick={()=>chooseStoryPreset({title:lang==='he'?favoriteInvitation.title:favoriteInvitation.titleEn??favoriteInvitation.title,text:lang==='he'?favoriteInvitation.text:favoriteInvitation.textEn??favoriteInvitation.text})}>{t('עריכת הזמנה אהובה מחדש','Use a favorite as a draft')}</Button>
+       </section>}
+     </div>}
     {paired&&tab==='rewards'&&<p className="notice">{t('נקודות מפגש זמינות לשימוש רק כאן. שימוש בהן לא משנה את סך הנקודות שנצברו בחשבון. אין לנקודות ערך כספי.','Session points are spendable only here. Spending does not change your lifetime earned points. Points have no monetary value.')}</p>}
     {!paired&&tab==='rewards'&&<div className="section-links" role="group" aria-label={t('אזורי הפרסים והמשאלות','Rewards and wishes sections')}>
       <a href="#reward-shop">{t('פרסים','Rewards')}</a><a href="#wish-list">{t('משאלות','Wishes')}</a><a href="#auction-list">{t('מכרזים','Auctions')}</a>
@@ -316,7 +348,7 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
    {tab==='rewards'&&<RewardsTab s={s} play={play} wife={wife} busy={busy} unreconciled={unreconciled} ended={ended} now={now} rewardDraft={rewardDraft} setRewardDraft={setRewardDraft} setTab={setTab} setComposerOpen={setComposerOpen} t={t} run={run} action={action}/>}
    {(tab==='wishes'||(!paired&&tab==='rewards'))&&<WishesTab s={s} play={play} wife={wife} busy={busy} unreconciled={unreconciled} lang={lang} t={t} run={run} action={action}/>}
 
-    {tab==='missions'&&<MissionsTab paired={!!paired&&!ended} s={s} u={u} wife={wife} play={play} current={current} lang={lang} t={t} label={label} date={date} run={run} action={action} editing={editing} setEditing={setEditing} draft={draft} setDraft={setDraft} composerOpen={composerOpen} setComposerOpen={setComposerOpen} setTab={setTab} sequence={sequence} setSequence={setSequence} autoProgress={autoProgress} setAutoProgress={setAutoProgress} drawnFollowup={drawnFollowup} setDrawnFollowup={setDrawnFollowup}/>}
+     {tab==='missions'&&<MissionsTab storybook={!paired} paired={!!paired&&!ended} s={s} u={u} wife={wife} play={play} current={current} lang={lang} t={t} label={label} date={date} run={run} action={action} editing={editing} setEditing={setEditing} draft={draft} setDraft={setDraft} composerOpen={composerOpen} setComposerOpen={setComposerOpen} setTab={setTab} sequence={sequence} setSequence={setSequence} autoProgress={autoProgress} setAutoProgress={setAutoProgress} drawnFollowup={drawnFollowup} setDrawnFollowup={setDrawnFollowup}/>}
     {['library','rewards','punishments'].includes(libraryTab)&&wife&&<LibraryTab key={libraryTab} tab={libraryTab} s={s} t={t} lang={lang} label={label} library={library} destinationIdeas={destinationIdeas} filtered={filtered} category={category} setCategory={setCategory} intensity={intensity} setIntensity={setIntensity} tag={tag} setTag={setTag} query={query} setQuery={setQuery} noPrep={noPrep} setNoPrep={setNoPrep} away={away} setAway={setAway} onlyFavorites={onlyFavorites} setOnlyFavorites={setOnlyFavorites} favorites={favorites} setFavorites={setFavorites} favoriteKey={favoriteKey} recent={recent} useIdea={useIdea} setError={setError} play={play} ended={ended} mood={ownCheckIn} spend={()=>run(()=>action('wheel-spin'))} configure={paired?undefined:cost=>run(()=>action('wheel-config',{cost}))}/>}
    {tab==='messages'&&<><MessagesTab s={s} u={u} ended={ended} t={t} date={date} displayName={displayName} run={run} action={action}/><WhisperBox s={s} wife={wife} ended={ended} t={t} date={date} run={run} action={action} useWhisper={draftInvitation}/></>}
    {tab==='updates'&&<div className="section-links" role="group" aria-label={t('אזורי העדכונים','Updates sections')}>

@@ -136,22 +136,51 @@ try {
   assert.equal(session.status, 'active');
   assert.equal(session.started, true);
   assert.deepEqual(session.approvals, []);
-  await next.getByRole('button', { name: 'Draft a mission', exact: true }).waitFor();
+  await next.waitFor();
   await wife.getByText('There’s no active invitation.', { exact: true }).waitFor();
   await capture(wife, 'private-game-desktop-en');
   await auditAccessibility(wife, 'Private dashboard, English desktop');
-  await next.getByRole('button', { name: 'Draft a mission', exact: true }).press('Enter');
   const title = wife.getByLabel('Title', { exact: true });
+
+  const libraryName = 'The Fairy Queen’s Library';
+  const library = wife.getByRole('region', { name: libraryName, exact: true });
+  await library.getByRole('heading', { name: libraryName, exact: true }).waitFor();
+  await wife.setViewportSize({ width: 375, height: 667 });
+  await button(wife, 'עברית').click();
+  await wife.locator('.storybook-choice').first().waitFor();
+  assert.equal(await wife.locator('html').getAttribute('dir'), 'rtl');
+  await noOverflow(wife);
+  await button(wife, 'English').click();
+  await wife.setViewportSize({ width: 1365, height: 900 });
+
+  await library.locator('.storybook-choice').first().press('Enter');
   assert.ok(await title.evaluate((el: Element) => el === document.activeElement));
-  await title.fill('Optional tea');
-  await wife.getByLabel('Mission text and boundaries').fill('Would you like to share a cup of tea?');
+  const missionText = wife.getByLabel('Mission text and boundaries');
+  const presetTitle = await title.inputValue();
+  const presetText = await missionText.inputValue();
+  assert.ok(presetTitle.trim(), 'Selecting a story prefills the mission title');
+  assert.ok(presetText.trim(), 'Selecting a story prefills the mission text');
+  assert.deepEqual((await snapshot()).missions, [], 'Selecting a story does not create or send a mission');
+
+  const editedTitle = `${presetTitle} (our version)`;
+  const editedText = `${presetText}\nLet’s choose a time together.`;
+  await title.fill(editedTitle);
+  await missionText.fill(editedText);
+  await wife.getByText('Advanced options', { exact: true }).click();
+  assert.equal(await wife.locator('#mission-composer select[name="completionStyle"]').inputValue(), 'simple');
+  await wife.getByLabel('Points on approved completion', { exact: true }).fill('5');
   await wife.getByLabel('Secret until sent explicitly', { exact: false }).check();
   await button(wife, 'Save draft only').click();
-  await wife.getByRole('heading', { name: 'Optional tea', exact: true }).waitFor();
-  assert.equal(await husband.getByRole('heading', { name: 'Optional tea', exact: true }).count(), 0);
-  await button(wife, 'Send now').click();
+  await wife.getByRole('heading', { name: editedTitle, exact: true }).waitFor();
+  assert.equal((await snapshot()).missions[0].status, 'draft', 'Saving a story draft does not send it');
   const current = husband.getByRole('region', { name: 'Current invitation', exact: true });
-  await current.getByRole('heading', { name: 'Optional tea', exact: true }).waitFor();
+  assert.equal(await husband.getByRole('heading', { name: editedTitle, exact: true }).count(), 0);
+  await button(wife, 'Send now').click();
+  await button(husband, 'Reveal invitation').waitFor();
+  assert.equal(await button(husband, 'Accept invitation').count(), 0);
+  await button(husband, 'Reveal invitation').click();
+  await current.getByRole('heading', { name: editedTitle, exact: true }).waitFor();
+  assert.ok((await current.innerText()).includes('Let’s choose a time together.'), 'The recipient sees the edited mission text');
   assert.equal((await snapshot()).missions[0].status, 'pending');
   assert.equal(await button(husband, 'Done').count(), 0);
   const nav = husband.getByRole('navigation');
@@ -173,11 +202,14 @@ try {
   await focused(husband, articleId);
   assert.equal(await article.evaluate((el: Element) => getComputedStyle(el).outlineStyle), 'solid');
   await button(husband, 'Accept invitation').click();
+  await button(husband, 'Done').waitFor();
+  assert.equal((await snapshot()).missions[0].status, 'acknowledged');
   await button(husband, 'Pause my play').click();
   await button(husband, 'Release my pause').waitFor();
   assert.equal(await button(husband, 'Done').isDisabled(), true);
   await button(husband, 'Release my pause').click();
   await button(husband, 'Done').click();
+  const wifeNav = wife.getByRole('navigation');
   await wife.getByRole('navigation').getByRole('button', { name: 'Dashboard', exact: true }).click();
   const review = wife.locator('.dashboard-attention');
   await review.getByText('Needs attention', { exact: true }).waitFor();
@@ -185,6 +217,13 @@ try {
   await wife.getByRole('navigation').getByRole('button', { name: 'Rewards & wishes', exact: true }).click();
   await wife.getByText('His points to spend on rewards: 5', { exact: true }).waitFor();
   assert.equal((await snapshot()).points, 5);
+  await button(wifeNav, 'Tonight').click();
+  const bookmark = wife.getByRole('region', { name: 'What would you like to lead again?' });
+  await bookmark.getByRole('button', { name: /Keep .* in the trophy case/i }).click();
+  await button(wife, 'Peek at the next chapter').click();
+  await wife.getByText(/Next chapter: The Dragon Keeps Time/).waitFor();
+  await button(wife, 'Close the book').click();
+  await button(wife, 'Use a favorite as a draft').waitFor();
   for (const page of [wife, husband]) {
     await page.getByRole('navigation').getByRole('button', { name: 'Dashboard', exact: true }).click();
     await noOverflow(page);
@@ -232,7 +271,7 @@ try {
   await demoStatement.waitFor({ state: 'hidden' });
   assert.ok(await button(demo, 'Accessibility statement').evaluate((element: Element) => element === document.activeElement));
   assert.deepEqual(errors, []);
-  console.log('PASS private UX: desktop + 375px Hebrew/English, above-fold role entry, keyboard/focus, entry contrast, reduced motion, screen veil, role pairing, invitation choice, pause, review/points and sign-out');
+  console.log('PASS private UX: desktop + 375px Hebrew/English, above-fold role entry, keyboard/focus, entry contrast, reduced motion, screen veil, role pairing, story preset draft/send/accept, pause, review/points and sign-out');
 } finally {
   if (browser) await browser.close();
   if (server) { server.closeAllConnections(); await new Promise<void>(resolve => server!.close(() => resolve())); }

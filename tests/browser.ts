@@ -183,7 +183,7 @@ try{
   await w.getByRole('button',{name:'Release my pause',exact:true}).click();
   await w.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent==='Save my check-in'&&!b.disabled));
   assert.equal(await w.getByLabel('Available minutes',{exact:true}).inputValue(),'29');
-  await w.getByRole('navigation').getByRole('button',{name:'Missions',exact:true}).click();
+  await w.getByRole('navigation').getByRole('button',{name:'Tonight',exact:true}).click();
   // A fresh 401 releases the reconciliation lock into the sign-in flow.
   await x.locator('select[name="role"]').selectOption('wife');await x.getByRole('checkbox').check();
   try{await x.getByRole('button',{name:'Enter',exact:true}).click({timeout:5000});}catch{/* the still-valid cookie may have entered on its own refresh and detached the form */}
@@ -219,9 +219,11 @@ try{
   }finally{releaseLate();await w.unroute('**/api/sessions/*/checkin',lateHandler);}
   await openCheckIn(w);await w.getByLabel('Available minutes',{exact:true}).fill('25');await w.getByRole('button',{name:'Save my check-in',exact:true}).click();
   console.log('PASS bounded refresh: held stale read, event burst and committed mutation coalesce into fresh reconciliation');
-  await w.getByRole('navigation').getByRole('button',{name:'Missions',exact:true}).click();
+  await w.getByRole('navigation').getByRole('button',{name:'Tonight',exact:true}).click();
   await w.getByText('New mission to review',{exact:true}).click();
-  const surpriseControl=w.getByLabel('Surprise invitation — content is revealed only by his choice',{exact:true});
+   const advancedOptions=w.locator('#mission-composer').getByText('Advanced options',{exact:true});
+   await advancedOptions.click();
+   const surpriseControl=w.getByLabel('Surprise invitation — content is revealed only by his choice',{exact:true});
   await surpriseControl.check();
   const category=w.getByLabel('Category to display',{exact:true});
   assert.equal(await category.evaluate((el:HTMLInputElement)=>!!el.form&&el.form.closest('#mission-composer')!==null&&el.required&&!el.checkValidity()),true,'Surprise category must be required within the draft form');
@@ -230,7 +232,7 @@ try{
   await w.getByLabel('Title',{exact:true}).fill(surpriseTitle);await w.getByLabel('Mission text and boundaries',{exact:true}).fill(surpriseText);
   await w.getByRole('button',{name:'Save draft only',exact:true}).click();
   await w.getByRole('heading',{name:surpriseTitle,exact:true}).waitFor();
-  await h.getByRole('navigation').getByRole('button',{name:'Missions',exact:true}).click();
+  await h.getByRole('navigation').getByRole('button',{name:'Tonight',exact:true}).click();
   assert.equal(await h.getByText(surpriseTitle,{exact:true}).count(),0);
   await w.getByRole('region',{name:'Current invitation',exact:true}).getByRole('button',{name:'Send now',exact:true}).click();
   const invitation=h.getByRole('region',{name:'Current invitation',exact:true});
@@ -254,12 +256,13 @@ try{
   await w.getByText('New mission to review',{exact:true}).click();
   console.log('PASS surprise browser: UI draft, delivery, Hebrew placeholder, reveal without acceptance and explicit acknowledgement');
  await w.getByLabel('Title',{exact:true}).fill('Private tea invitation');await w.getByLabel('Mission text and boundaries',{exact:true}).fill('Would you like to prepare optional mint tea?');
-  await w.getByLabel('Secret until sent explicitly, delivered on schedule, or delivered by opted-in automatic sequence progression',{exact:true}).check();
+   await advancedOptions.click();
+   await w.getByLabel('Secret until sent explicitly, delivered on schedule, or delivered by opted-in automatic sequence progression',{exact:true}).check();
   await w.getByLabel('Completion style').selectOption('written');
  await w.getByRole('button',{name:'Save draft only',exact:true}).click();
   await w.getByRole('heading',{name:'Private tea invitation',exact:true}).waitFor();
   assert.equal(await w.getByLabel('Title',{exact:true}).isVisible(),false,'Composer collapses after saving');
- await h.getByRole('navigation').getByRole('button',{name:'Missions',exact:true}).click();
+ await h.getByRole('navigation').getByRole('button',{name:'Tonight',exact:true}).click();
  assert.equal(await h.getByText('Would you like to prepare optional mint tea?',{exact:true}).count(),0);
   assert.equal((await x.request.get('http://localhost:4180/api/state')).status(),401);
  await w.getByRole('button',{name:'Send now',exact:true}).click();
@@ -270,10 +273,11 @@ try{
   await h.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   for(const name of ['קבלת ההזמנה','בקשת שינוי','סירוב ללא קנס','השהיה אישית']){
     const control = h.getByRole('button',{name,exact:true});
-    assert.equal(await control.evaluate((el:HTMLElement)=>{
+    const bounds = await control.evaluate((el:HTMLElement)=>{
       const {top,bottom,left,right}=el.getBoundingClientRect();
-      return top>=0&&bottom<=innerHeight&&left>=0&&right<=innerWidth;
-    }),true,`${name} is visible without scrolling at 375px RTL`);
+      return {top,bottom,left,right,width:innerWidth,height:innerHeight};
+    });
+    assert.ok(bounds.top>=0&&bounds.bottom<=bounds.height&&bounds.left>=0&&bounds.right<=bounds.width,`${name} is visible without scrolling at 375px RTL: ${JSON.stringify(bounds)}`);
   }
   await h.getByRole('button',{name:'English',exact:true}).click();
   await h.setViewportSize(previousViewport);
@@ -382,10 +386,11 @@ try{
     assert.equal(await h.locator('html').getAttribute('dir'),'rtl');
     await h.getByRole('heading',{name:'חנות הפרסים',exact:true}).waitFor();
     await h.getByRole('button',{name:'English',exact:true}).click();
-    await w.getByRole('navigation').getByRole('button',{name:'Missions',exact:true}).click();
-    await h.getByRole('navigation').getByRole('button',{name:'Missions',exact:true}).click();
+    await w.getByRole('navigation').getByRole('button',{name:'Tonight',exact:true}).click();
+    await h.getByRole('navigation').getByRole('button',{name:'Tonight',exact:true}).click();
    await w.getByText('New mission to review',{exact:true}).click();
-   assert.equal(await w.getByLabel('Completion style').inputValue(),'simple');
+    await advancedOptions.click();
+    assert.equal(await w.getByLabel('Completion style').inputValue(),'simple');
    await w.getByLabel('Title',{exact:true}).fill('Simple closing invitation');
    await w.getByLabel('Mission text and boundaries').fill('An optional quiet moment');
    await w.getByLabel('Points on approved completion',{exact:true}).fill('0');
@@ -407,7 +412,7 @@ try{
     await w.getByRole('button',{name:'Release my pause',exact:true}).waitFor();
     assert.equal(await w.getByRole('button',{name:'Draft a bonus invitation',exact:true}).isDisabled(),true);
     await w.getByRole('button',{name:'Release my pause',exact:true}).click();
-    await w.getByRole('navigation').getByRole('button',{name:'Missions',exact:true}).click();
+    await w.getByRole('navigation').getByRole('button',{name:'Tonight',exact:true}).click();
     await w.getByText('New mission to review',{exact:true}).click();
     await w.getByLabel('Title',{exact:true}).fill('Unsaved bonus navigation');
     await w.getByLabel('Mission text and boundaries').fill('Keep this unsaved text');
@@ -488,7 +493,8 @@ try{
    await w.getByText('New mission to review',{exact:true}).click();
    const secretEnglish='Secret until sent explicitly, delivered on schedule, or delivered by opted-in automatic sequence progression';
    const secretHebrew='סודית עד שליחה מפורשת, מסירה מתוזמנת או מסירה בהתקדמות אוטומטית בסדר ההזמנות שהפעלת';
-   await w.getByLabel(secretEnglish,{exact:true}).check();
+    await advancedOptions.click();
+    await w.getByLabel(secretEnglish,{exact:true}).check();
    await w.getByRole('button',{name:'עברית',exact:true}).click();
    assert.equal(await w.getByLabel(secretHebrew,{exact:true}).isChecked(),true);
    await w.getByRole('button',{name:'English',exact:true}).click();
@@ -564,18 +570,18 @@ try{
  await w.waitForFunction(async()=>{const data=await(await fetch('/api/state')).json();return data.sessions[0].pauses.length===1;});
   await h.getByRole('button',{name:'Release my pause',exact:true}).click();
   for(const [persona,category] of [['Strict','challenges'],['Playful','teasing'],['Caring','']]){
-   await w.getByRole('navigation').getByRole('button',{name:'Missions',exact:true}).click();
+   await w.getByRole('navigation').getByRole('button',{name:'Tonight',exact:true}).click();
    await w.getByRole('button',{name:persona,exact:true}).click();
    await w.waitForFunction((value:string)=>document.querySelector('main')?.classList.contains(`persona-${value}`),persona.toLowerCase());
    await h.waitForFunction((value:string)=>document.querySelector('main')?.classList.contains(`persona-${value}`),persona.toLowerCase());
-   await w.getByRole('navigation').getByRole('button',{name:'Inspiration',exact:true}).click();await w.getByRole('group',{name:'Choose inspiration type'}).getByRole('button',{name:'Idea library',exact:true}).click();
+   await w.getByRole('navigation').getByRole('button',{name:'Library',exact:true}).click();await w.getByRole('group',{name:'Choose inspiration type'}).getByRole('button',{name:'Idea library',exact:true}).click();
    assert.equal(await w.getByLabel('Category').inputValue(),category);
    await w.getByLabel('Category').selectOption('roleplay');
    await w.waitForTimeout(5200);
    assert.equal(await w.getByLabel('Category').inputValue(),'roleplay','Manual override survives ordinary refresh');
   }
   await w.reload();
-  await w.getByRole('navigation').getByRole('button',{name:'Inspiration',exact:true}).click();await w.getByRole('group',{name:'Choose inspiration type'}).getByRole('button',{name:'Idea library',exact:true}).click();
+  await w.getByRole('navigation').getByRole('button',{name:'Library',exact:true}).click();await w.getByRole('group',{name:'Choose inspiration type'}).getByRole('button',{name:'Idea library',exact:true}).click();
   assert.equal(await w.getByLabel('Category').inputValue(),'','Reload uses the shared persona');
   console.log('PASS persona library defaults: three mappings, shared visual style, manual override through refresh, reload');
   await w.getByRole('heading',{name:'Idea library',exact:true}).waitFor();
@@ -648,7 +654,7 @@ try{
   console.log('PASS timeout: explicit risk acknowledgement precedes same-key retry; committed message appears once');
  async function safetyWhilePending(kind:'mission'|'message'){
   await w.reload();await w.getByRole('region',{name:'Next step',exact:true}).waitFor();
-  await w.getByRole('navigation').getByRole('button',{name:kind==='mission'?'Missions':'Messages',exact:true}).click();
+  await w.getByRole('navigation').getByRole('button',{name:kind==='mission'?'Tonight':'Messages',exact:true}).click();
    if(kind==='mission'){if(!await w.getByLabel('Title',{exact:true}).isVisible())await w.getByText('New mission to review',{exact:true}).click();await w.getByLabel('Title',{exact:true}).fill('Held draft must not arrive');await w.getByLabel('Mission text and boundaries').fill('Held ordinary draft');}
   else await w.getByLabel('New message',{exact:true}).fill('Held message must not arrive');
   let release!:()=>void,entered!:()=>void;

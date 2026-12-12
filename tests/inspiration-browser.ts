@@ -27,8 +27,8 @@ try {
  }
  await w.getByRole('region',{name:'Next step',exact:true}).waitFor();
  await h.getByRole('navigation').waitFor();
- assert.equal(await h.getByRole('navigation').getByRole('button',{name:'Inspiration',exact:true}).count(),0);
- await w.getByRole('navigation').getByRole('button',{name:'Inspiration',exact:true}).click();
+ assert.equal(await h.getByRole('navigation').getByRole('button',{name:'Library',exact:true}).count(),0);
+ await w.getByRole('navigation').getByRole('button',{name:'Library',exact:true}).click();
  const inspiration=w.getByRole('group',{name:'Choose inspiration type'});
  await inspiration.getByRole('button',{name:'Idea library',exact:true}).click();
  await w.getByText('More filters',{exact:true}).click();
@@ -69,7 +69,7 @@ try {
  assert.equal(await w.getByLabel('Reward cost',{exact:true}).inputValue(),'','New idea must clear the previous price');
  assert.equal(await w.getByLabel('Reward cost',{exact:true}).evaluate((el:HTMLInputElement)=>el.required&&!el.checkValidity()),true);
  assert.equal(await w.evaluate(async()=> ((await(await fetch('/api/state')).json()).sessions[0].rewards??[]).length),0);
-  await w.getByRole('navigation').getByRole('button',{name:'Inspiration',exact:true}).click();
+  await w.getByRole('navigation').getByRole('button',{name:'Library',exact:true}).click();
   await inspiration.getByRole('button',{name:'Punishments inspiration',exact:true}).click();
   await w.getByText('More filters',{exact:true}).click();
   await w.getByText('Open the idea wheel',{exact:true}).click();
@@ -92,7 +92,7 @@ try {
     await w.getByRole('button',{name:'Spin the idea wheel'}).click();
     await result.getByRole('button',{name:'Choose and edit'}).click();
    assert.equal(await w.getByLabel('Title',{exact:true}).evaluate((el:HTMLElement)=>document.activeElement===el),true);
-   await w.getByRole('navigation').getByRole('button',{name:'Inspiration',exact:true}).click();
+   await w.getByRole('navigation').getByRole('button',{name:'Library',exact:true}).click();
    await w.getByText('Open the idea wheel',{exact:true}).click();
     await w.getByRole('button',{name:'עברית',exact:true}).click();
    assert.equal(await w.locator('html').getAttribute('dir'),'rtl');
