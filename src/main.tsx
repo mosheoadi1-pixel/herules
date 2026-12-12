@@ -11,17 +11,24 @@ import { AccessibilityStatement, SkipToContent } from './components/Accessibilit
 import './components/public-entrance.css';
 import './components/private-game.css';
 import './components/masquerade.css';
+import './components/private-nocturne.css';
+import './components/private-collections.css';
 
 function App(){
   const [mode,setMode]=useState<'private'|'public'|null>(null);
   const [providers,setProviders]=useState<PublicProviders>({});
   const [lang,setLang]=useState<'he'|'en'>(()=>stored('hr-language','he'));
   const [configError,setConfigError]=useState(false);
+  const [protectedEntry,setProtectedEntry]=useState(false);
   const t=(key:string)=>publicCopy[key][lang==='he'?0:1];
   const loadMode=()=>{setConfigError(false);void api('/public/config?include=providers').then(data=>{
     setProviders(data.providers ?? {});setMode(data.mode);
   }).catch(error=>{
-    if(error.status===404)setMode('private');else setConfigError(true);
+    if(error.status!==404){setConfigError(true);return;}
+    void api('/private/access').then(data=>{
+      setProtectedEntry(data.protected);
+      setMode('private');
+    }).catch(()=>setConfigError(true));
   });};
   useEffect(loadMode,[]);
   useEffect(()=>{
@@ -30,7 +37,7 @@ function App(){
     document.documentElement.dir=lang==='he'?'rtl':'ltr';
     save('hr-language',lang);
   },[lang,mode]);
-  if(mode==='private')return <div className="private-shell"><GameApp/></div>;
+  if(mode==='private')return <div className="private-shell"><GameApp protectedEntry={protectedEntry}/></div>;
   const translate = (he: string, en: string) => lang === 'he' ? he : en;
   return <div className={mode==='public'?'public-shell':undefined}>
     <SkipToContent t={translate}/>

@@ -1,5 +1,21 @@
 # HER RULES — implementation verification
 
+## Private visual review and browser alerts — 2026-12-12
+
+Reviewed desktop and phone screenshots of entry, Tonight and the dashboard in Chromium. The private artwork and bilingual fonts are served from the same origin. `test:private-ux` uses full headless Chromium (the lightweight shell denies native notifications). With polling disabled it checks that a partner message results in a discreet service-worker notification and the sender does not get a self-alert. `test:private-push` verifies signed, encrypted Web Push construction and device registration lifecycle using a fake outbound transport. Live push-provider delivery, OS notification settings and physical phones remain device checks.
+
+---
+
+## Private play readiness — 2026-12-12
+
+Tested with disposable PostgreSQL databases and separate Chromium contexts. The build, private integration and play-flow suites, `tests/mode.ts`, `test:private-safety`, `test:browser`, `tests/inspiration-browser.ts`, `test:private-ux` (with and without `HR_TEST_PROTECTED=1`), and the production startup smoke test passed. Browser coverage included Hebrew RTL and English LTR, desktop and simulated phone widths, surprise reveal, acceptance, pause, revision notes, resubmission, approval, feedback, and return visits.
+
+The review caught two regressions: the change-request control fell below the fold at 375×812, and a previous browser test assumed restart cleared a personal pause. The layout now fits that flow and the test verifies that the person who paused must release it. Expiry and safety actions no longer deliver overdue secrets as a side effect.
+
+Deployment requirement: set both private role keys on the server before exposing the game beyond a trusted environment. Without keys, the existing link-only entry policy still permits either role. No live deployment, real game reset, or physical phone testing was performed.
+
+---
+
 ## Timeout uncertainty and form locking — 2026-11-09
 
 Timeouts of mutation requests now retain a bilingual unknown-outcome warning and block ordinary actions until explicit risk acknowledgement, even after successful state reads. Pause and stop remain independent. A same-payload retry of a keyed action retains its UUID only while the page stays open. The warning survives reload within the same tab when session storage is available; it does not coordinate other tabs or survive unavailable/cleared storage. A read cannot establish that an unkeyed timed-out request has finished, and acknowledging the warning does not make a retry safe.

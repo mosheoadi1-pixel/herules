@@ -356,6 +356,8 @@ Object.assign(labels,{
   'agreement-withdraw':['בוטלה הסכמה להשתתפות','Participant withdrew consent'],
 });
 Object.assign(serverMessages,{
+  'Invalid role passphrase':['הסיסמה לא מתאימה לתפקיד שבחרת. בדקו את התפקיד ואת הסיסמה.','That passphrase doesn’t match the selected role. Check the role and try again.'],
+  'Too many attempts; retry in ten minutes':['יותר מדי ניסיונות. נסו שוב בעוד עשר דקות.','Too many attempts. Try again in ten minutes.'],
   'Both participants must agree to play':['נדרש אישור אישי של שני המשתתפים לפני משחק.','Both participants must opt in before playing.'],
   'Play agreement changed':['תנאי המפגש השתנו. בדקו את הגרסה העדכנית.','The agreement changed. Review the latest terms.'],
   'Play agreement revision limit reached':['המפגש הגיע למגבלת גרסאות התנאים.','This session has reached its agreement revision limit.'],

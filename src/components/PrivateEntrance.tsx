@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BeforePlay, MasqueradeArt, MaskMark } from './Masquerade';
+import { BeforePlay, MaskMark } from './Masquerade';
 
 export function PrivateEntrance({ t, children }: { t: (he: string, en: string) => string; children: ReactNode }) {
   return <>
@@ -10,7 +10,11 @@ export function PrivateEntrance({ t, children }: { t: (he: string, en: string) =
         <p className="private-lead">{t('משחק פרטי למבוגרים שאוהבים מתח, אמון ומשחקי שליטה. כל משימה היא הזמנה.', 'A private game for adults drawn to tension, trust, and power play. Every mission is an invitation.')}</p>
         {children}
       </div>
-      <MasqueradeArt inscription={t('הזמנה לשניים', 'An invitation for two')}/>
+      <div className="private-portrait" aria-hidden="true">
+        <div className="masquerade-curtain masquerade-curtain-left"/>
+        <div className="masquerade-curtain masquerade-curtain-right"/>
+        <div className="nocturne-mask"/>
+      </div>
     </div>
     <BeforePlay t={t}/>
   </>;

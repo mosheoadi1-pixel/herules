@@ -113,6 +113,12 @@
   line-height: 1.4;
 }
 
+.storybook.tonight-planner .storybook-choice small {
+  color: var(--story-brass);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .storybook .storybook-choice span {
   color: var(--story-muted);
   font-weight: 400;

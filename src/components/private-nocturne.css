@@ -1,0 +1,405 @@
+/* Bundled subsets keep the private game independent of third-party font requests. */
+@font-face {
+  font-family: Nocturne;
+  src: url('@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2') format('woff2');
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Nocturne;
+  src: url('@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-italic.woff2') format('woff2');
+  font-style: italic;
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Nocturne;
+  src: url('@fontsource-variable/frank-ruhl-libre/files/frank-ruhl-libre-hebrew-wght-normal.woff2') format('woff2');
+  unicode-range: U+0590-05FF,U+FB1D-FB4F;
+  font-weight: 300 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: PrivateText;
+  src: url('@fontsource-variable/heebo/files/heebo-hebrew-wght-normal.woff2') format('woff2');
+  unicode-range: U+0590-05FF,U+FB1D-FB4F;
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: PrivateText;
+  src: url('@fontsource-variable/heebo/files/heebo-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+.private-shell {
+  --masque-serif: Nocturne, Georgia, serif;
+  --night: #11090f;
+  --surface: #211219;
+  --raised: #351e2b;
+  --ink: #fff3e6;
+  --gold-pale: #ffe4be;
+  --control-line: #987481;
+  --light-x: 76%;
+  font-family: PrivateText, "Segoe UI", sans-serif;
+  background:
+    radial-gradient(ellipse 60rem 40rem at var(--light-x) 6rem, #6e153852, transparent 82%),
+    radial-gradient(ellipse 52rem 55rem at 8% 42rem, #42162b55, transparent 80%),
+    var(--night);
+}
+.private-shell:dir(rtl) { --light-x: 24%; }
+.private-shell, .private-shell main.private-workspace:is(.role-wife,.role-husband) {
+  --gold: #edc78e;
+  --line: #593544;
+  --muted: #d6bbc2;
+}
+.private-shell main.private-workspace.hc:is(.role-wife,.role-husband) {
+  --ink: white;
+  --muted: #fff6ee;
+  --gold: #ffe8b4;
+  --line: #ecd9b8;
+  --surface: #10090d;
+  --raised: #210e17;
+}
+.private-shell ::selection { background: #893450; color: white; }
+.private-shell .private-header { max-width: 1200px; padding-inline: 24px; }
+.private-shell .private-header .brand {
+  font: 600 clamp(1.15rem,2.1vw,1.7rem)/1 var(--masque-serif);
+  letter-spacing: .13em;
+  color: var(--gold-pale);
+}
+.private-shell .private-header .brand::before {
+  content: "";
+  display: inline-block;
+  inline-size: 1.45em;
+  block-size: 1.45em;
+  margin-inline-end: .5em;
+  vertical-align: middle;
+  background: url('./nocturne.svg') center/contain no-repeat;
+}
+.private-shell :is(.panel,.section-title,.sheet,.roulette-dialog) :is(h2,h3),
+.private-shell .private-identity h1 {
+  font-family: var(--masque-serif);
+  font-weight: 600;
+  line-height: 1.15;
+  text-wrap: balance;
+  color: var(--ink);
+}
+.private-shell .panel h2 { font-size: clamp(1.5rem,2.5vw,2rem); }
+.private-shell .panel h3 { font-size: 1.4rem; }
+.private-shell main:not(.hc) > .panel,
+.private-shell .sheet,
+.private-shell .roulette-dialog {
+  background: linear-gradient(124deg,#32192270,transparent 80%),var(--surface);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px #08010624;
+}
+.private-shell .sheet::backdrop { background: #0d050bdb; backdrop-filter: blur(6px); }
+.private-shell :is(select,textarea,input:not([type=checkbox],[type=radio])) {
+  border-radius: .55rem;
+  caret-color: var(--gold);
+}
+.private-shell :is(select,textarea,input):focus-visible { border-color: var(--gold); }
+.private-shell button { font-weight: 500; }
+.private-shell :is(main,.private-entrance) button:is(.primary,.gold) {
+  background: var(--gold);
+  color: #271016;
+  border-color: #ffe3b7;
+  font-weight: 650;
+  box-shadow: inset 0 1px 0 #fff4, 0 4px 14px #08010640;
+}
+.private-shell :is(main,.private-entrance) button:is(.primary,.gold):hover:enabled {
+  color: #271016;
+  background: var(--gold-pale);
+}
+.private-shell button:focus-visible, .private-shell summary:focus-visible {
+  outline: 3px solid var(--gold-pale);
+  outline-offset: 3px;
+}
+
+/* Entrance: the illustration has no interactive or textual content. */
+.private-shell .private-entrance { position: relative; padding-block-start: clamp(1.5rem,4vw,3.25rem); }
+.private-shell .private-entry-copy { position: relative; z-index: 1; }
+.private-shell .private-kicker { color: var(--gold); gap: .65rem; }
+.private-shell .private-kicker:lang(en) { text-transform: uppercase; letter-spacing: .18em; font-size: .75rem; }
+.private-shell .private-entry-copy h1 { font-size: clamp(3.6rem,6.8vw,6rem); font-weight: 500; line-height: .98; }
+.private-shell .private-entry-copy h1 span { color: var(--gold); font-size: .48em; line-height: 1.16; letter-spacing: normal; }
+.private-shell .private-entry-copy h1 span:lang(en) { font-style: italic; }
+.private-shell .private-lead { max-inline-size: 46ch; }
+.private-shell .private-entrance .auth {
+  background: var(--surface);
+  border-color: #764453;
+  box-shadow: inset 0 1px #ffe4be12, 0 14px 46px #07010738;
+}
+.private-shell .private-entrance .auth h2 { font-size: clamp(1.45rem,2.1vw,1.85rem); }
+.private-shell .private-entrance .auth .badge { color: var(--gold); border-radius: 50%; background: transparent; padding: .26rem .35rem; }
+.private-shell .private-entrance .check { align-items: start; }
+.private-shell .private-entrance .auth .primary {
+  background-image: linear-gradient(102deg, #deb079, #ffdfa9 51%, #e1ab7b);
+  font-size: 1.075rem;
+  letter-spacing: .04em;
+}
+.private-portrait {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(closest-side,#9b2148aa,#75143765 60%,transparent);
+}
+.private-portrait .masquerade-curtain {
+  background: repeating-linear-gradient(108deg,#220612 0%,#6e102e 16%,#b8324a 23%,#570b26 32%,#170810 49%);
+  opacity: .62;
+  mask-image: radial-gradient(ellipse 72% 56% at 50% 48%, black,transparent 91%);
+  clip-path: none;
+  inset-block: -6% 0;
+  width: 62%;
+}
+.private-portrait .masquerade-curtain-left { left: -6%; }
+.private-portrait .masquerade-curtain-right { right: -6%; }
+.nocturne-mask {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 720/680;
+  background: url('./nocturne.svg') center/contain no-repeat;
+  filter: drop-shadow(0 18px 12px #080208a6);
+  mask-image: radial-gradient(ellipse 64% 64%,black 75%,transparent 100%);
+}
+.private-shell .before-play { background: transparent; border-inline: none; border-radius: 0; }
+
+/* The session masthead and utility strip sit outside the invitation deck. */
+.private-shell .private-workspace { padding-block-start: 1.25rem; }
+.private-shell .private-workspace .account { border: 0; margin: 0; padding-block-end: 1rem; }
+.private-shell .private-identity h1 { margin: 0; font-size: clamp(2rem,3.45vw,3rem); }
+.private-shell #private-game-title:focus-visible { outline: none; text-decoration: underline var(--gold) 1px; text-underline-offset: .1em; }
+.private-shell details.panel > summary::after { background: var(--raised); border-color: var(--line); }
+.private-shell .private-workspace .section-title + .empty {
+  margin-block-end: 1rem;
+  border: 1px solid var(--line);
+  background: radial-gradient(ellipse at top,#541b32,transparent 95%);
+}
+.private-shell .role-husband .section-title + .empty::before {
+  content: "";
+  display: block;
+  height: 6rem;
+  background: url('./nocturne.svg') center/contain no-repeat;
+}
+.private-shell .private-workspace .section-title + .empty p { margin-block: .5rem; }
+.private-shell .private-identity > span { font-size: .9rem; }
+.private-shell .private-workspace .account .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  color: var(--muted);
+  border: none;
+  background: transparent;
+  padding: 0;
+}
+.private-shell .account .badge::before {
+  content: "";
+  width: .45rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #9ed0ad;
+}
+.private-shell .account .warning::before { background: var(--gold); }
+.private-shell .private-alert-controls { margin-block: .625rem; }
+.private-shell .private-live-notice {
+  position: fixed;
+  z-index: 30;
+  inset-block-end: max(1rem,env(safe-area-inset-bottom));
+  inset-inline: 0;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: 90vw;
+  pointer-events: none;
+  background: var(--surface);
+  border: 1px solid var(--gold);
+  color: var(--gold-pale);
+  border-radius: 2rem;
+  padding: .6rem 1.25rem;
+  box-shadow: 0 .5rem 2rem #08010699;
+}
+.private-shell .private-workspace .next-step.panel {
+  padding: .875rem 1.2rem;
+  background: #34192287;
+  border: 1px solid var(--line);
+  box-shadow: none;
+  margin-block-end: .625rem;
+}
+.private-shell .private-workspace .next-step h2 { margin: 0; font-size: 1.5rem; }
+.private-shell .private-workspace .next-step > p { color: var(--muted); line-height: 1.45; }
+.private-shell .next-step .session-safety:only-child { border: 0; padding: 0; margin: 0; }
+.private-shell .session-safety .pause-control { background: #28131c; color: var(--gold-pale); border-color: #ca9964; }
+.private-shell .session-safety .pause-control::before {
+  content: "";
+  display: inline-block;
+  width: .25em;
+  height: .74em;
+  margin-inline-end: .5em;
+  border-inline: .16em solid currentColor;
+}
+.private-shell .session-safety .pause-control[aria-pressed=true] { background: var(--gold); color: var(--night); }
+.private-shell .session-safety .pause-control[aria-pressed=true]::before { content: none; }
+.private-shell .private-workspace nav.private-nav {
+  margin-block: .25rem 1.5rem;
+  border: 0;
+  border-block-end: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  gap: .5rem;
+}
+.private-shell .private-nav .area-mark { width: 1.2rem; height: 1.2rem; flex: none; }
+.private-shell .private-workspace nav.private-nav button {
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-radius: 0;
+  padding: .8rem 1rem;
+  gap: .5rem;
+  align-items: center;
+  justify-content: center;
+  font-size: .975rem;
+  line-height: 1.25;
+}
+.private-shell .private-workspace nav.private-nav button:not(.private-nav-toggle) { display: inline-flex; }
+.private-shell .private-workspace nav.private-nav button:is([aria-current=page],[data-current=true],:hover) {
+  background: linear-gradient(transparent,#d1a37a0e);
+  box-shadow: inset 0 -2px var(--gold);
+  color: var(--gold);
+}
+
+/* Each invitation is a small illustrated print. */
+.private-shell .storybook.tonight-planner { border: 0; padding: 0; background: none; gap: 1.25rem; }
+.private-shell .tonight-planner .tonight-planner-heading { text-align: center; margin-block-start: .5rem; }
+.private-shell .tonight-planner .tonight-planner-heading h2 {
+  font-size: clamp(2rem,3.8vw,3.5rem);
+  margin-block-end: .3rem;
+  font-weight: 500;
+  line-height: 1.12;
+}
+.private-shell .tonight-planner-heading p { margin-inline: auto; color: var(--muted); text-wrap: balance; }
+.private-shell .tonight-planner .storybook-actions { justify-content: center; }
+.private-shell .storybook-choices { gap: clamp(.75rem,1.6vw,1.25rem); }
+.private-shell .storybook.tonight-planner button.storybook-choice {
+  --card-light: #842943;
+  position: relative;
+  justify-items: center;
+  text-align: center;
+  gap: .45rem;
+  padding: 1.6rem 1.5rem;
+  border: 1px solid #a07252;
+  border-radius: .875rem;
+  background:
+    radial-gradient(ellipse 100% 105% at 50% 0%,var(--card-light),transparent 89%),
+    #220f1a;
+  box-shadow: 0 12px 24px #0a010730;
+}
+.private-shell .storybook.tonight-planner button.storybook-choice:nth-child(2) { --card-light: #5c3054; }
+.private-shell .storybook.tonight-planner button.storybook-choice:nth-child(3) { --card-light: #723037; }
+.private-shell .storybook-choice::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid #efc58c42;
+  border-radius: .55rem;
+  pointer-events: none;
+}
+.private-shell .invitation-mark { color: var(--gold-pale); width: 8.75rem; height: 5.6rem; }
+.private-shell .storybook .storybook-choice strong { font: 600 clamp(1.6rem,2.1vw,2.125rem)/1.12 var(--masque-serif); }
+.private-shell .storybook .storybook-choice span { color: #ead4d3; font-size: .97rem; text-wrap: balance; }
+.private-shell .storybook .storybook-choice small { color: var(--gold-pale); font-weight: 500; }
+.private-shell .storybook .storybook-actions > :is(button,a) {
+  border-radius: 2rem;
+  border-color: #966e6b;
+  background: transparent;
+  font-size: .95rem;
+  color: var(--gold-pale);
+}
+.private-shell .private-workspace .current-invitation > .invitation-card,
+.private-shell .storybook.storybook-bookmark {
+  background: radial-gradient(ellipse at 90% 0,#581b3296,transparent 65%),var(--surface);
+  border: 1px solid #946742;
+  box-shadow: inset 0 0 0 5px var(--surface), inset 0 0 0 6px #cd945337;
+}
+.private-shell .private-workspace .current-invitation .invitation-status { color: var(--gold); }
+.private-shell .invitation-card[data-invitation-stage=sealed]::before {
+  content: "";
+  float: inline-end;
+  width: min(32%,13rem);
+  aspect-ratio: 1;
+  background: url('./nocturne.svg') center/contain no-repeat;
+}
+.private-shell .private-workspace .invitation-editor[open] { border-color: #99714f; }
+.private-shell .private-workspace .invitation-editor > summary { font: 600 1.55rem/1.25 var(--masque-serif); }
+.private-shell .private-workspace .editor-settings { color: var(--gold-pale); }
+
+@media (hover:hover) {
+  .private-shell .storybook.tonight-planner button.storybook-choice:hover {
+    border-color: #f6cf92;
+    box-shadow: 0 14px 30px #09020999, inset 0 0 56px #e88a6524;
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .private-shell .storybook.tonight-planner button.storybook-choice { transition: border-color .24s, box-shadow .24s, translate .24s; }
+  .private-shell .storybook.tonight-planner button.storybook-choice:focus-visible { translate: 0 -3px; }
+  @media (hover:hover) {
+    .private-shell .storybook.tonight-planner button.storybook-choice:hover { translate: 0 -4px; }
+  }
+  .private-shell .invitation-card[data-invitation-stage=revealed] { animation: unseal .38s ease-out; }
+  @keyframes unseal { from { opacity: .4; transform: translateY(.5rem); } }
+}
+@media (max-width: 47.99rem) {
+  .private-shell .private-kicker:lang(en) { font-size: .69rem; letter-spacing: .09em; }
+  .private-shell .private-auth-head { column-gap: .4rem; }
+  .private-shell .private-entrance .auth h2:lang(en) { font-size: 1.3rem; }
+  .private-shell .private-header { padding-inline: 1rem; }
+  .private-shell .private-header .brand { letter-spacing: .075em; }
+  .private-shell .private-header .brand::before { content: none; }
+  .private-shell .private-entrance { padding-block-start: 1rem; }
+  .private-shell .private-entry-copy h1 { font-size: clamp(2.45rem,10vw,3.75rem); }
+  .private-shell .private-entry-copy h1 span { font-size: .61em; }
+  .private-shell .private-lead { margin-block: .65rem .875rem; font-size: .94rem; }
+  .private-shell .private-portrait {
+    position: absolute;
+    inset-inline-end: 0;
+    top: .5rem;
+    width: min(31%,9rem);
+  }
+  .private-shell .private-entry-copy h1 { max-width: 70%; }
+  .private-shell .private-workspace { padding-block-start: .75rem; }
+  .private-shell .private-workspace .account { padding-block-end: .5rem; }
+  .private-shell .private-identity h1 { font-size: 1.8rem; }
+  .private-shell .private-workspace .next-step.panel { padding: .65rem .8rem; }
+  .private-shell .private-workspace nav.private-nav { gap: .125rem; margin-block-end: 1rem; }
+  .private-shell .private-workspace nav.private-nav button {
+    flex-direction: column;
+    gap: .25rem;
+    font-size: .875rem;
+    padding: .55rem .1rem;
+  }
+  .private-shell .private-nav-toggle { position: relative; }
+  .private-shell .private-nav-dot { position: absolute; inset-inline-end: 22%; top: .55rem; color: var(--gold); }
+  .private-shell .storybook.tonight-planner { gap: 1rem; }
+  .private-shell .tonight-planner .tonight-planner-heading { text-align: start; margin: 0; }
+  .private-shell .tonight-planner .tonight-planner-heading h2 { font-size: 1.86rem; }
+  .private-shell .tonight-planner-heading p { margin-inline: 0; font-size: .95rem; }
+  .private-shell .storybook-choices { grid-template-columns: 1fr; }
+  .private-shell .storybook.tonight-planner button.storybook-choice {
+    grid-template-columns: clamp(3.75rem,18vw,6.25rem) minmax(0,1fr);
+    align-items: center;
+    justify-items: start;
+    padding: 1.15rem 1.1rem;
+    gap: .25rem .8rem;
+    text-align: start;
+  }
+  .private-shell .invitation-mark { grid-row: 1 / span 3; width: 100%; height: auto; transform: scale(1.3); }
+  .private-shell .storybook .storybook-choice strong { font-size: 1.46rem; }
+  .private-shell .storybook .storybook-choice span { font-size: .92rem; text-wrap: pretty; }
+}
+@media (max-width: 22rem) {
+  .private-shell .private-portrait { top: 1.8rem; }
+  .private-shell .private-entry-copy h1 span { font-size: .55em; }
+}

@@ -1,5 +1,43 @@
 // Replacement for the prototype's root worker. Authenticated responses are never cached.
 self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
+// Both the live tab and Web Push can deliver the same update. Only display it once.
+const recent = new Set();
+async function showUpdate({id, lang}) {
+  if (typeof id !== 'string' || !id || recent.has(id)) return;
+  recent.add(id);
+  if (recent.size > 100) recent.delete(recent.values().next().value);
+  try {
+    const tag = 'hr-private-update';
+    const open = await self.registration.getNotifications({tag});
+    if (open.some(note => note.data?.id === id)) return;
+    const hebrew = lang !== 'en';
+    await self.registration.showNotification(hebrew ? 'עדכון חדש' : 'New update', {
+      body: hebrew ? 'פתחו את האתר כדי לצפות בעדכון.' : 'Open the site to view it.',
+      lang: hebrew ? 'he' : 'en', dir: hebrew ? 'rtl' : 'ltr',
+      tag, renotify: true, data: {id}
+    });
+  } catch (error) {
+    recent.delete(id);
+    throw error;
+  }
+}
+self.addEventListener('push', event => {
+  if (event.data) event.waitUntil(showUpdate(event.data.json()));
+});
+self.addEventListener('message', event => {
+  if (event.data?.type === 'private-update') event.waitUntil(showUpdate(event.data));
+});
+self.addEventListener('notificationclick', event => {
+  if (event.notification.tag !== 'hr-private-update') return;
+  event.notification.close();
+  event.waitUntil((async () => {
+    const tabs = await self.clients.matchAll({type:'window', includeUncontrolled:true});
+    const game = tabs.find(tab => new URL(tab.url).pathname === '/');
+    if (!game) return self.clients.openWindow('/');
+    await game.focus();
+    game.postMessage({type:'private-refresh'});
+  })());
+});
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const name of await caches.keys())if(name.startsWith('her-rules')&&!name.startsWith('her-rules-legacy'))await caches.delete(name);await self.clients.claim();})()));
 self.addEventListener('fetch',event=>{
   const url=new URL(event.request.url);

@@ -43,6 +43,25 @@ try {
   assert.equal(publicState.mode,'public','state includes the resolved public mode');
   assert.equal(publicState.user.id,privateState.user.id);
   assert.deepEqual(Object.keys(publicState).sort(),Object.keys(privateState).sort(),'only the mode differs between modes');
+  process.env.HR_MODE='private';
+  process.env.HR_WIFE_KEY='wife-test-only-key';
+  await assert.rejects(createApp(pool,origin),/Set both/);
+  process.env.HR_HUSBAND_KEY='husband-test-only-key';
+  const protectedBase=await listen(await createApp(pool,origin));
+  assert.equal((await fetch(`${protectedBase}/api/state`,{headers:{Cookie:cookie}})).status,401);
+  const enter=(passphrase?:string,path='guest')=>fetch(`${protectedBase}/api/${path}`,{
+    method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
+    body:JSON.stringify({role:'wife',adult:true,passphrase}),
+  });
+  for(const path of ['guest','register','login'])assert.equal((await enter(undefined,path)).status,403);
+  assert.equal((await enter(process.env.HR_HUSBAND_KEY)).status,403);
+  const allowed=await enter(process.env.HR_WIFE_KEY);
+  assert.equal(allowed.status,200);
+  assert.equal((await allowed.json()).user.id,privateState.user.id);
+  const headers={Cookie:allowed.headers.get('set-cookie')!.split(';')[0],Origin:origin,'Content-Type':'application/json'};
+  assert.equal((await fetch(`${protectedBase}/api/state`,{headers})).status,200);
+  await fetch(`${protectedBase}/api/logout`,{method:'POST',headers,body:'{}'});
+  assert.equal((await fetch(`${protectedBase}/api/state`,{headers})).status,401);
   console.log('PASS mode: unset defaults to private, public resolves, invalid values fail closed, state exposes the mode');
 } finally {
   if (previous===undefined) delete process.env.HR_MODE; else process.env.HR_MODE=previous;

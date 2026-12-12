@@ -25,12 +25,17 @@ try {
   await page.goto('http://localhost:4189');await page.getByRole('button',{name:'English',exact:true}).click();
   await page.locator('select[name="role"]').selectOption(role);await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Enter',exact:true}).click();
  }
- await w.getByRole('region',{name:'Next step',exact:true}).waitFor();
+ await w.getByRole('region',{name:'Plan tonight’s invitation',exact:true}).waitFor();
  await h.getByRole('navigation').waitFor();
  assert.equal(await h.getByRole('navigation').getByRole('button',{name:'Library',exact:true}).count(),0);
  await w.getByRole('navigation').getByRole('button',{name:'Library',exact:true}).click();
  const inspiration=w.getByRole('group',{name:'Choose inspiration type'});
  await inspiration.getByRole('button',{name:'Idea library',exact:true}).click();
+ const short=w.getByRole('checkbox',{name:'5 minutes or less'});
+ await short.check();
+ const durations=await w.locator('.cards.library .idea-facts strong').allTextContents();
+ assert.ok(durations.length>0&&durations.every((value:string)=>parseInt(value)<=5));
+ await short.uncheck();
  await w.getByText('More filters',{exact:true}).click();
  await w.getByRole('checkbox',{name:'Away from home'}).check();
   assert.equal(await w.locator('.cards.library article').count(),0);
