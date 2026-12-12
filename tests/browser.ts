@@ -32,6 +32,7 @@ try{
    console.log('PASS address aliases: nonconfigured 127.0.0.1 guest entry and cookie reload without Origin rejection');
   const contexts=[aliasContext,await browser.newContext(),await browser.newContext()];
   const w=aliasPage,h=await contexts[1].newPage(),x=await contexts[2].newPage();
+  const composerTrigger=w.getByText('New mission to review',{exact:true});
   async function openCheckIn(page:any){
     await page.bringToFront().catch(()=>{});
     const panel=page.locator('details').filter({has:page.locator('summary',{hasText:/How are we right now\?|איך אנחנו עכשיו\?/})});
@@ -80,10 +81,10 @@ try{
   await x.getByRole('button',{name:'Sign out',exact:true}).click();
   const guestIds=await Promise.all([w,h].map(p=>p.evaluate(async()=> (await (await fetch('/api/state')).json()).user.id)));assert.equal(new Set(guestIds).size,2);
   const pairIds=await Promise.all([w,h].map(p=>p.evaluate(async()=> (await (await fetch('/api/state')).json()).user.pair_id)));assert.ok(pairIds[0]);assert.equal(pairIds[0],pairIds[1]);
-  await w.reload();await w.getByRole('region',{name:'Next step',exact:true}).waitFor();
+  await w.reload();await w.getByRole('region',{name:/^(Next step|Session controls)$/}).waitFor();
  assert.equal(await w.evaluate(async()=> (await (await fetch('/api/state')).json()).user.id),guestIds[0]);
   console.log('Browser checkpoint: two identities, automatic shared game, repeated role entry, no invitation UI, reload retains identity');
- await w.getByRole('region',{name:'Next step',exact:true}).waitFor();
+ await w.getByRole('region',{name:/^(Next step|Session controls)$/}).waitFor();
    await openCheckIn(w);await w.getByLabel('Available minutes',{exact:true}).fill('25');
    await w.getByLabel('Energy').selectOption('low');
    await w.getByLabel('Mood').selectOption('quiet');
@@ -220,7 +221,7 @@ try{
   await openCheckIn(w);await w.getByLabel('Available minutes',{exact:true}).fill('25');await w.getByRole('button',{name:'Save my check-in',exact:true}).click();
   console.log('PASS bounded refresh: held stale read, event burst and committed mutation coalesce into fresh reconciliation');
   await w.getByRole('navigation').getByRole('button',{name:'Tonight',exact:true}).click();
-  await w.getByText('New mission to review',{exact:true}).click();
+  await composerTrigger.click();
    const advancedOptions=w.locator('#mission-composer').getByText('Advanced options',{exact:true});
    await advancedOptions.click();
    const surpriseControl=w.getByLabel('Surprise invitation — content is revealed only by his choice',{exact:true});
@@ -253,7 +254,7 @@ try{
   await invitation.getByRole('button',{name:'Accept invitation',exact:true}).click();
   await h.waitForFunction(async(id:string)=>{const state=await(await fetch('/api/state')).json();return state.sessions[0].missions.find((m:any)=>m.id===id)?.status==='acknowledged';},hiddenMission.id);
   await invitation.getByRole('button',{name:'Decline without penalty',exact:true}).click();
-  await w.getByText('New mission to review',{exact:true}).click();
+  await composerTrigger.click();
   console.log('PASS surprise browser: UI draft, delivery, Hebrew placeholder, reveal without acceptance and explicit acknowledgement');
  await w.getByLabel('Title',{exact:true}).fill('Private tea invitation');await w.getByLabel('Mission text and boundaries',{exact:true}).fill('Would you like to prepare optional mint tea?');
    await advancedOptions.click();
@@ -316,7 +317,7 @@ try{
    // Switching the focused card must not remount A's uncontrolled, genuinely unsaved report.
    const unsavedReport='Still writing this report — not submitted.';
    await h.getByRole('region',{name:'Current invitation',exact:true}).getByLabel('Written completion').fill(unsavedReport);
-   await w.getByText('New mission to review',{exact:true}).click();
+   await composerTrigger.click();
    await w.getByLabel('Title',{exact:true}).fill('Focus switch invitation B');
    await w.getByLabel('Mission text and boundaries').fill('An optional second invitation for later.');
    await w.getByRole('button',{name:'Save draft only',exact:true}).click();
@@ -388,7 +389,7 @@ try{
     await h.getByRole('button',{name:'English',exact:true}).click();
     await w.getByRole('navigation').getByRole('button',{name:'Tonight',exact:true}).click();
     await h.getByRole('navigation').getByRole('button',{name:'Tonight',exact:true}).click();
-   await w.getByText('New mission to review',{exact:true}).click();
+   await composerTrigger.click();
     await advancedOptions.click();
     assert.equal(await w.getByLabel('Completion style').inputValue(),'simple');
    await w.getByLabel('Title',{exact:true}).fill('Simple closing invitation');
@@ -413,7 +414,7 @@ try{
     assert.equal(await w.getByRole('button',{name:'Draft a bonus invitation',exact:true}).isDisabled(),true);
     await w.getByRole('button',{name:'Release my pause',exact:true}).click();
     await w.getByRole('navigation').getByRole('button',{name:'Tonight',exact:true}).click();
-    await w.getByText('New mission to review',{exact:true}).click();
+    await composerTrigger.click();
     await w.getByLabel('Title',{exact:true}).fill('Unsaved bonus navigation');
     await w.getByLabel('Mission text and boundaries').fill('Keep this unsaved text');
     let releasePartner!:()=>void,partnerCommitted!:()=>void;
@@ -445,7 +446,7 @@ try{
    console.log('PASS cycle 4 browser: written choice and simple Done both retain explicit acknowledgement and wife review');
   // The selected order changes focus only; draft editing and other/archive cards stay reachable.
   const makeDraft=async(title:string)=>{
-    await w.getByText('New mission to review',{exact:true}).click();
+    await composerTrigger.click();
     await w.getByLabel('Title',{exact:true}).fill(title);await w.getByLabel('Mission text and boundaries',{exact:true}).fill('An optional kind conversation');
     await w.getByRole('button',{name:'Save draft only',exact:true}).click();
     await w.waitForFunction(()=>!(document.querySelector('#mission-composer') as HTMLDetailsElement)?.open);
@@ -490,7 +491,7 @@ try{
   await w.locator('summary').filter({hasText:'A smaller tea invitation'}).click();
    console.log('PASS cycle 3 browser: one current invitation, ordered manual sequence, working edit/focus, no auto delivery/acknowledgement, reachable archive');
    await makeDraft('Automatic first');
-   await w.getByText('New mission to review',{exact:true}).click();
+   await composerTrigger.click();
    const secretEnglish='Secret until sent explicitly, delivered on schedule, or delivered by opted-in automatic sequence progression';
    const secretHebrew='סודית עד שליחה מפורשת, מסירה מתוזמנת או מסירה בהתקדמות אוטומטית בסדר ההזמנות שהפעלת';
     await advancedOptions.click();
@@ -653,9 +654,9 @@ try{
  }finally{releaseTimeout();await w.unroute(timeoutPattern,timeoutHandler);}
   console.log('PASS timeout: explicit risk acknowledgement precedes same-key retry; committed message appears once');
  async function safetyWhilePending(kind:'mission'|'message'){
-  await w.reload();await w.getByRole('region',{name:'Next step',exact:true}).waitFor();
+  await w.reload();await w.getByRole('region',{name:/^(Next step|Session controls)$/}).waitFor();
   await w.getByRole('navigation').getByRole('button',{name:kind==='mission'?'Tonight':'Messages',exact:true}).click();
-   if(kind==='mission'){if(!await w.getByLabel('Title',{exact:true}).isVisible())await w.getByText('New mission to review',{exact:true}).click();await w.getByLabel('Title',{exact:true}).fill('Held draft must not arrive');await w.getByLabel('Mission text and boundaries').fill('Held ordinary draft');}
+   if(kind==='mission'){if(!await w.getByLabel('Title',{exact:true}).isVisible())await composerTrigger.click();await w.getByLabel('Title',{exact:true}).fill('Held draft must not arrive');await w.getByLabel('Mission text and boundaries').fill('Held ordinary draft');}
   else await w.getByLabel('New message',{exact:true}).fill('Held message must not arrive');
   let release!:()=>void,entered!:()=>void;
   const gate=new Promise<void>(r=>release=r),holding=new Promise<void>(r=>entered=r);
@@ -676,7 +677,7 @@ try{
      assert.ok(String(archived).includes('Shared tea:approved')&&String(archived).includes('Shared tea:declined'),'the ended session keeps its decided rewards');
    }
    // Reflections continue on the fresh session.
-   await w.getByRole('region',{name:'Next step',exact:true}).waitFor();
+   await w.getByRole('region',{name:/^(Next step|Session controls)$/}).waitFor();
    await openReflection(w);
    await w.getByLabel('Repeat next time (optional)').fill('Another quiet conversation.');
    await w.getByRole('button',{name:'Save my reflection',exact:true}).click();
@@ -700,7 +701,7 @@ try{
   }finally{release();await w.unroute(pattern,handler);}
  }
  await safetyWhilePending('mission');
-   await w.getByRole('region',{name:'Next step',exact:true}).waitFor();
+   await w.getByRole('region',{name:/^(Next step|Session controls)$/}).waitFor();
   await w.waitForFunction(async()=>{const d=await(await fetch('/api/state')).json();return d.sessions.some((x:any)=>x.status==='active');},undefined,{polling:500,timeout:30000});
   assert.equal(await w.getByLabel('Available minutes',{exact:true}).inputValue(),'15');
   // The fresh session's forms restore the values saved on it: the check-in defaults to 15 and the reflection keeps its saved text.

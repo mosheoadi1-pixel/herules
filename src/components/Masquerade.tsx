@@ -1,5 +1,4 @@
 import { useId, useRef } from 'react';
-import type { ReactNode } from 'react';
 
 type Translate = (he: string, en: string) => string;
 
@@ -10,16 +9,16 @@ export function MaskMark() {
   </svg>;
 }
 
-export function MasqueradeArt({ inscription, illustration }: { inscription: string; illustration?: ReactNode }) {
+export function MasqueradeArt({ inscription }: { inscription: string }) {
   return <div className="masquerade-art" aria-hidden="true">
     <div className="masquerade-curtain masquerade-curtain-left"/>
     <div className="masquerade-curtain masquerade-curtain-right"/>
     <div className="masquerade-frame"/>
-     {illustration??<div className="masquerade-envelope">
+    <div className="masquerade-envelope">
       <div className="masquerade-fold"/>
       <div className="masquerade-seal"><MaskMark/></div>
       <span className="masquerade-inscription">{inscription}</span>
-     </div>}
+    </div>
   </div>;
 }
 

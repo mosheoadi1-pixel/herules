@@ -127,7 +127,7 @@ try {
   await noOverflow(husband);
   await capture(husband, 'private-game-375-en');
 
-  const next = wife.getByRole('region', { name: 'Next step' });
+  const controls = wife.getByRole('region', { name: 'Session controls' });
   const sessions = async () => (await (await wife.request.get(`${url}/api/state`)).json()).sessions as {
     id: string; status: string; started: boolean; approvals: string[]; points: number; missions: { status: string }[];
   }[];
@@ -136,24 +136,29 @@ try {
   assert.equal(session.status, 'active');
   assert.equal(session.started, true);
   assert.deepEqual(session.approvals, []);
-  await next.waitFor();
+  await controls.getByRole('button', { name: 'Pause my play' }).waitFor();
   await wife.getByText('There’s no active invitation.', { exact: true }).waitFor();
   await capture(wife, 'private-game-desktop-en');
   await auditAccessibility(wife, 'Private dashboard, English desktop');
   const title = wife.getByLabel('Title', { exact: true });
 
-  const libraryName = 'The Fairy Queen’s Library';
-  const library = wife.getByRole('region', { name: libraryName, exact: true });
-  await library.getByRole('heading', { name: libraryName, exact: true }).waitFor();
+  const plannerName = 'Plan tonight’s invitation';
+  const planner = wife.getByRole('region', { name: plannerName, exact: true });
+  await planner.getByRole('heading', { name: plannerName, exact: true }).waitFor();
+  await wife.locator('#mission-composer > summary').click();
+  await title.waitFor();
+  await wife.locator('#mission-composer > summary').click();
+  await planner.waitFor();
   await wife.setViewportSize({ width: 375, height: 667 });
   await button(wife, 'עברית').click();
   await wife.locator('.storybook-choice').first().waitFor();
   assert.equal(await wife.locator('html').getAttribute('dir'), 'rtl');
   await noOverflow(wife);
+  await capture(wife, 'private-tonight-375-he');
   await button(wife, 'English').click();
   await wife.setViewportSize({ width: 1365, height: 900 });
 
-  await library.locator('.storybook-choice').first().press('Enter');
+  await planner.getByRole('button', { name: /^Only when I say so/ }).press('Enter');
   assert.ok(await title.evaluate((el: Element) => el === document.activeElement));
   const missionText = wife.getByLabel('Mission text and boundaries');
   const presetTitle = await title.inputValue();
@@ -218,12 +223,11 @@ try {
   await wife.getByText('His points to spend on rewards: 5', { exact: true }).waitFor();
   assert.equal((await snapshot()).points, 5);
   await button(wifeNav, 'Tonight').click();
-  const bookmark = wife.getByRole('region', { name: 'What would you like to lead again?' });
+  const bookmark = wife.getByRole('region', { name: 'Last approved invitation' });
   await bookmark.getByRole('button', { name: /Keep .* in the trophy case/i }).click();
-  await button(wife, 'Peek at the next chapter').click();
-  await wife.getByText(/Next chapter: The Dragon Keeps Time/).waitFor();
-  await button(wife, 'Close the book').click();
-  await button(wife, 'Use a favorite as a draft').waitFor();
+  await bookmark.getByRole('button', { name: 'Dismiss', exact: true }).click();
+  await bookmark.waitFor({ state: 'hidden' });
+  await planner.getByRole('button', { name: /^Use a favorite as a draft/ }).waitFor();
   for (const page of [wife, husband]) {
     await page.getByRole('navigation').getByRole('button', { name: 'Dashboard', exact: true }).click();
     await noOverflow(page);
