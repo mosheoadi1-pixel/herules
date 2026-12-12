@@ -696,8 +696,11 @@ try{
          }
        }
      }
-   const snapshot=await w.evaluate(async()=>{const r=await fetch('/api/state');return r.json();});
-   assert.ok(!JSON.stringify(snapshot).includes('must not arrive'));
+    const snapshot=await w.evaluate(async()=>{const r=await fetch('/api/state');return r.json();});
+    assert.ok(!JSON.stringify(snapshot).includes('must not arrive'));
+    assert.ok(snapshot.sessions.find((s:any)=>s.status==='active').pauses.includes(snapshot.user.id),'Restart preserves the personal pause');
+    await w.getByRole('button',{name:'Release my pause',exact:true}).click();
+    await w.getByRole('button',{name:'Pause my play',exact:true}).waitFor();
   }finally{release();await w.unroute(pattern,handler);}
  }
  await safetyWhilePending('mission');

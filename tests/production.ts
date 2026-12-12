@@ -26,5 +26,5 @@ try{
  console.log('PASS production entry: real server/index.ts, PostgreSQL migration, built bundle/assets, Secure cookies, HSTS, exact HTTPS Origin, no source serving, root worker headers, scoped legacy');
 }finally{
  if(child&&child.exitCode===null){const exit=new Promise<void>(r=>child!.once('exit',()=>r()));child.kill();await exit;}
- await db.stop();await rm(directory,{recursive:true,force:true});
+  await db.stop();await rm(directory,{recursive:true,force:true,maxRetries:10,retryDelay:100});
 }

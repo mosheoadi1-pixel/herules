@@ -32,6 +32,7 @@
 }
 .private-identity { flex: 1 1 12rem; }
 .private-identity h1 {
+  inline-size: fit-content;
   font: 400 clamp(1.8rem, 3vw, 2.5rem)/1.2 var(--masque-serif);
   color: var(--ink);
   margin: 0 0 .25rem;
@@ -60,7 +61,39 @@
 .private-shell .private-workspace .current-invitation > .panel:focus { outline: 3px solid var(--gold); outline-offset: 3px; }
 .private-shell footer { border-color: var(--line); color: var(--muted); }
 
+.private-workspace .session-safety-standalone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.private-workspace .session-safety-standalone p { margin: 0; }
+.private-workspace .session-safety button.danger {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.private-workspace .session-safety button.danger:hover { color: var(--ink); }
+.private-workspace .storybook { margin-block-end: 1.25rem; }
+
 @media (max-width: 47.99rem) {
+  .private-workspace .account {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 .5rem;
+    margin-block-end: .75rem;
+    padding-block-end: .5rem;
+  }
+  .private-workspace .private-identity { grid-row: span 2; overflow-wrap: anywhere; }
+  .private-workspace .account > .badge { justify-self: end; }
+  .private-workspace .private-preferences:not([open]) { justify-self: end; }
+  .private-workspace .private-preferences[open] { grid-column: 1 / -1; }
+  .private-workspace .private-preferences summary { padding-block: .5rem; }
+  .private-workspace .session-safety .row { gap: .25rem; }
+  .private-workspace .session-safety button { padding-inline: .5rem; font-size: .875rem; }
   .private-entrance .auth p { font-size: .9rem; }
   .private-workspace .next-step { padding: 1rem; margin-block-end: .75rem; }
   .private-workspace .current-invitation > .panel { padding: 1rem; }

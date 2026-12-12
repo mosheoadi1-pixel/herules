@@ -21,12 +21,14 @@ import { RewardsTab } from './components/Rewards';
 import { WishesTab } from './components/Wishes';
 import { PairedAgreement } from './components/PairedAgreement';
 import { PrivateEntrance } from './components/PrivateEntrance';
+import { AreaMark } from './components/PrivateMarks';
+import { PrivateAlerts } from './components/PrivateAlerts';
 import { PrivateStory, type StoryPreset } from './components/PrivateStory';
 import './private-story.css';
 import { BeforePlay, ScreenVeil } from './components/Masquerade';
 import { AccessibilityStatement, SkipToContent } from './components/Accessibility';
 import { pairedCopy } from './paired-copy';
-export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:number;refreshInbox:()=>void}}){
+export function GameApp({paired,protectedEntry}: {protectedEntry?:boolean;paired?:{id:string;lang:'he'|'en';revision:number;refreshInbox:()=>void}}){
  const [importedIdeas,setImportedIdeas]=useState<Idea[]>([]);
  const library=[...builtInLibrary,...importedIdeas];
   const [privateLang,setLang]=useState<'he'|'en'>(()=>stored('hr-language','he'));
@@ -70,11 +72,18 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
    useEffect(()=>{if(!state?.user.id||paired){setImportedIdeas([]);return;}let active=true;void api('/ideas').then(data=>{if(active)setImportedIdeas(data.ideas);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[state?.user.id,tab]);
   useEffect(()=>{if(!state?.user.pair_id)return;const events=new EventSource('/api/events');events.onmessage=()=>void refresh();events.onerror=()=>setOnline(false);return()=>events.close();},[state?.user.pair_id]);
   useEffect(()=>{
+   if(!paired)return;
    if(!state){knownNotices.current=null;noticeUser.current='';return;}
    if(noticeUser.current!==state.user.id){noticeUser.current=state.user.id;knownNotices.current=null;}
    const {next,hasUpdate}=newPartnerUpdates(state.sessions,state.user.id,knownNotices.current);knownNotices.current=next;
    if(hasUpdate&&document.hidden&&typeof Notification!=='undefined'&&Notification.permission==='granted')try{new Notification('HER RULES',{body:lang==='he'?'יש עדכון חדש במשחק.':'There is a new game update.',tag:'her-rules-update'});}catch{/* Some browsers do not support window notifications. */}
   },[state,lang]);
+  useEffect(()=>{
+    if(paired||!navigator.serviceWorker)return;
+    const receive=(event:MessageEvent)=>{if(event.data?.type==='private-refresh')void refresh();};
+    navigator.serviceWorker.addEventListener('message',receive);
+    return ()=>navigator.serviceWorker.removeEventListener('message',receive);
+  },[paired]);
    const errorMessage=(e:any,prefix:string)=>serverMessages[e.message]?t(...serverMessages[e.message]):e.message==='Insufficient points'?t('אין מספיק נקודות לאישור הפרס. הבקשה נשארה ממתינה.','Not enough points to approve this reward. The request remains pending.'):e.message?.startsWith('Role occupied')?t('התפקיד כבר תפוס במשחק הפרטי. חזרו לדפדפן ולכתובת שבהם נכנסתם לראשונה. הכינוי אינו משחזר גישה.','That role is already occupied in this private game. Return to the browser and address used for your first entry. A nickname cannot recover access.'):e.message==='Origin rejected'?t(`הבקשה הגיעה מכתובת שונה מכתובת המשחק. פתחו את המשחק מחדש באותה כתובת, או בכתובת הראשית: ${e.expectedOrigin||'הכתובת שהוגדרה בשרת'}.`,`The request came from a different address than the game. Reopen the game at the same address, or at the canonical address: ${e.expectedOrigin||'the configured server address'}.`):prefix+e.message;
    const run=async(fn:()=>Promise<any>):Promise<boolean>=>{if(busy||pairedBusy.current||needsRefresh.current||unknownRef.current)return false;if(paired)pairedBusy.current=true;setBusy(true);setError('');let ok=false;try{await fn();ok=true;}catch(e:any){if(e.unknownOutcome)setUnknown(true);setError(errorMessage(e,t('הפעולה לא הושלמה. בדקו הרשאות, הסכמות ומצב מפגש. פרטי שרת: ','Action failed. Check permissions, agreement and session state. Server detail: ')));}finally{await reconcile();pairedBusy.current=false;setBusy(false);}return ok;};
     const runSafety=async(op:'pause'|'resume'|'stop'|'restart'|'agreement-withdraw',body?:object)=>{setError('');try{await action(op,body);}catch(e:any){if(e.unknownOutcome)setUnknown(true);setError(errorMessage(e,t('פעולת הבטיחות לא אושרה בשרת. נסו שוב: ','Safety action was not confirmed by the server. Retry: ')));}finally{await reconcile();}};
@@ -214,7 +223,9 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
     const extraAreas=sections.filter(([id])=>!primaryAreas.includes(id));
     const currentExtra=extraAreas.find(([id])=>id===tab);
     const unread=s&&u?s.inbox.filter(n=>!n.readBy.includes(u.id)).length:0;
-     const area=([id,he,en]:string[])=><button type="button" key={id} aria-current={tab===id?'page':undefined} className={tab===id?'active':''} onClick={()=>{if(!paired){if(primaryAreas.includes(id))setMoreOpen(false);if(id!=='missions')setComposerOpen(false);}setTab(id);setIntensity('');setTag('');setQuery('');setOnlyFavorites(false);setNoPrep(false);}}>{t(he,en)}{(id==='inbox'||id==='updates')&&unread>0&&<> (<bdi>{unread}</bdi>)</>}</button>;
+     const area=([id,he,en]:string[])=><button type="button" key={id} aria-current={tab===id?'page':undefined} className={tab===id?'active':''} onClick={()=>{if(!paired){if(primaryAreas.includes(id))setMoreOpen(false);if(id!=='missions')setComposerOpen(false);}setTab(id);setIntensity('');setTag('');setQuery('');setOnlyFavorites(false);setNoPrep(false);}}>
+       {!paired&&<AreaMark name={id}/>}{t(he,en)}{(id==='inbox'||id==='updates')&&unread>0&&<> (<bdi>{unread}</bdi>)</>}
+     </button>;
    const Shell=paired?'div':'main';
     const nextStep=ended?(paired?t('אי אפשר להמשיך לשחק במפגש הזה. אפשר לעיין בהזמנות ובהיסטוריה.','This session can no longer be played. Invitations and history are available to review.'):t('המפגש הסתיים. אפשר לשתף מה היה נעים ומה נרצה לחזור עליו; מפגש חדש נפתח אוטומטית. ההזמנות וההיסטוריה נשארות לעיון.','This session has ended. Reflect on what felt good and what to repeat; a new session opens automatically. Invitations and history remain available.')):
     held?(s?.pauses.includes(u?.id??'')?t('ההשהיה שלך פעילה. רק לך אפשרות לשחרר אותה בכפתור הבטיחות; השהיית השותף/ה נשארת עצמאית.','Your pause is active. Only you can release it using the safety control; your partner’s pause stays independent.'):t('ממתינים לשותף/ה ששומר/ת על ההשהיה. רק מי שהשהה יכול לשחרר אותה.','Waiting on your partner’s pause. Only its owner can release it.')):
@@ -233,7 +244,7 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
       {paired?<button type="button" className="danger" onClick={()=>{if(confirm(t('לעצור את המפגש לצמיתות? לא ניתן לחדש אותו.','Stop this session permanently? It cannot be resumed.')))void runSafety('stop');}}>{t('עצירה לצמיתות','Stop permanently')}</button>
       :<button type="button" className="danger" onClick={()=>setSheet({
         title:t('לשמור בארכיון ולהתחיל מחדש?','Archive and start a new session?'),
-        intro:t('המפגש הנוכחי ייסגר ויישמר בארכיון. המפגש החדש יתחיל עם אותן נקודות, בלי הזמנות או עדכונים מהקודם.','The current session will be archived. The new session keeps your points and starts without the previous invitations or updates.'),
+        intro:t('המפגש יישמר בארכיון. הנקודות וההשהיות האישיות יישמרו. ההזמנות והעדכונים לא יעברו למפגש החדש.','The current session will be archived. Points and personal pauses carry over. Invitations and updates stay in the archive.'),
         confirm:t('שמירה בארכיון והתחלה מחדש','Archive and start a new session'),
         danger:true,
         onConfirm:()=>void runSafety('restart'),
@@ -253,7 +264,15 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
      const favoriteStory=s?.pins?.find(pin=>pin.kind==='mission'&&s.missions.some(m=>m.id===pin.ref&&m.status==='approved'));
      const favoriteInvitation=s?.missions.find(m=>m.id===favoriteStory?.ref);
      const storyAvailable=!!(!paired&&wife&&play&&!current&&tab==='missions'&&!composerOpen);
-     const showBookmark=storyAvailable&&latestBookmark&&latestBookmark.id!==closedBookmark;
+    const showBookmark=storyAvailable&&latestBookmark&&latestBookmark.id!==closedBookmark;
+    const checkInPanel=useRef<HTMLDetailsElement>(null);
+    const openCheckIn=()=>{
+      const panel=checkInPanel.current;
+      if(!panel)return;
+      panel.open=true;
+      panel.querySelector('summary')?.focus();
+      panel.scrollIntoView({block:'start'});
+    };
     const showPrivateInvitation=(id:string)=>{
       setMoreOpen(false);
      setTab('missions');
@@ -275,21 +294,31 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
  {error&&<p className="error" role="alert">{error}<button className="quiet" onClick={()=>setError('')}>{t('סגירה','Dismiss')}</button></p>}
    {!ready?<p role="status">{t('מתחברים…','Connecting…')}</p>:!u?paired?<div role="alert" className="notice"><p>{loadError==='missing'?t('המפגש אינו זמין. בדקו את רשימת המפגשים.','This session is unavailable. Check your play sessions.'):t('לא הצלחנו לטעון את המפגש.','We couldn’t load this session.')}</p><button type="button" onClick={()=>void refresh()}>{t('ניסיון חוזר','Retry')}</button></div>:<PrivateEntrance t={t}><section className="panel auth" aria-labelledby="private-auth-title">
     <div className="private-auth-head"><h2 id="private-auth-title">{t('בחרו תפקיד והיכנסו','Choose a role and enter')}</h2><span className="badge">18+</span></div>
-    <p>{t('כשתיכנסו בשני התפקידים, המשחק ייפתח אוטומטית.','The game opens when both roles sign in.')}</p>
+    {!protectedEntry&&<p>{t('כשתיכנסו בשני התפקידים, המשחק ייפתח אוטומטית.','The game opens when both roles sign in.')}</p>}
     <form onSubmit={e=>{const b=form(e);void run(()=>api('/guest',{...b,adult:b.adult==='on'}));}}>
         <label><span id="private-role-label">{t('תפקיד','Role')}</span><select name="role" aria-labelledby="private-role-label"><option value="wife">{t('האישה — ניהול משימות','Wife — directs missions')}</option><option value="husband">{t('הבעל — קבלת משימות','Husband — receives missions')}</option></select></label>
+        {protectedEntry&&<label>{t('סיסמת התפקיד','Role passphrase')}<input type="password" name="passphrase" autoComplete="current-password" maxLength={128} required/></label>}
         <label className="check"><input name="adult" type="checkbox" required/>{t('אני בגיר/ה (18+) ומשתתפ/ת מרצוני. לכל משתתף דפדפן וזהות נפרדים.','I am an adult (18+) participating freely. Each participant uses a separate browser and identity.')}</label>
       <Button className="primary">{t('כניסה','Enter')}</Button>
     </form>
-      <p className="private-entry-note">{t('חזרו מאותו דפדפן כדי להיכנס לתפקיד שלכם. שמרו על כתובת המשחק פרטית.','Use the same browser to return to your role. Keep the game link private.')}</p>
+      <p className="private-entry-note">{protectedEntry?t('לכל תפקיד סיסמה משלו. הכניסה נשמרת לשבעה ימים בדפדפן הזה.','Each role has its own passphrase. This browser stays signed in for seven days.'):t('אין סיסמה למשחק הזה. כל מי שיש לו גישה לקישור יכול להיכנס לשני התפקידים.','No passphrase is set. Anyone who can reach this link can enter either role.')}</p>
   </section></PrivateEntrance>:<>
    {paired&&state?.play&&<div className="paired-context"><h3><bdi>{state.play.title}</bdi></h3><p><bdi>{state.play.partner}</bdi> · {wife?t('התפקיד שלך: דום','Your role: Dom'):t('התפקיד שלך: סאב','Your role: Sub')} · <time dateTime={state.play.scheduledAt}><bdi>{date(new Date(state.play.scheduledAt).getTime())}</bdi></time></p></div>}
-   {!paired&&<div className="account"><div className="private-identity"><h1 id="private-game-title" tabIndex={-1}>{t('המשחק שלנו','Our game')}</h1><span><bdi>{u.nickname??u.email}</bdi> · {wife?t('האישה · מנהלת המשחק','Wife · game director'):t('הבעל · משתתף','Husband · participant')}</span></div><span className={online?'badge':'badge warning'}>{online?t('מחובר','Connected'):t('ממתין לחיבור','Reconnecting')}</span><details className="private-preferences"><summary>{t('העדפות','Preferences')}</summary><p role="status">{notificationPermission==='granted'?t('התראות מופעלות','Notifications enabled'):notificationPermission==='denied'?t('התראות חסומות. אפשר לשנות בהגדרות האתר בדפדפן.','Notifications blocked. Change this in your browser’s site settings.'):notificationPermission==='unsupported'?t('הדפדפן אינו תומך בהתראות.','Notifications are not supported in this browser.'):t('התראות אינן מופעלות עדיין.','Notifications are not enabled yet.')}</p><div className="row">{notificationPermission==='default'&&<button type="button" className="quiet" onClick={()=>void Notification.requestPermission().then(setNotificationPermission).catch(()=>setNotificationPermission(Notification.permission))}>{t('הפעלת התראות','Enable notifications')}</button>}<button type="button" className="quiet" aria-pressed={contrast} onClick={toggleContrast}>{t('ניגודיות גבוהה','High contrast')}</button></div></details></div>}
+   {!paired&&<div className="account">
+     <div className="private-identity">
+       <h1 id="private-game-title" tabIndex={-1}>{t('המשחק שלנו','Our game')}</h1>
+       <span>{u.nickname&&u.nickname!==(wife?'Wife':'Husband')&&<><bdi>{u.nickname}</bdi> · </>}{wife?t('האישה · מנהלת המשחק','Wife · game director'):t('הבעל · משתתף','Husband · participant')}</span>
+     </div>
+     <span className={online?'badge':'badge warning'}>{online?t('מחובר','Connected'):t('ממתין לחיבור','Reconnecting')}</span>
+     {state&&<PrivateAlerts key={u.id} state={state} lang={lang} t={t} permission={notificationPermission} setPermission={setNotificationPermission}>
+       <button type="button" className="quiet" aria-pressed={contrast} onClick={toggleContrast}>{t('ניגודיות גבוהה','High contrast')}</button>
+     </PrivateAlerts>}
+   </div>}
     {!paired&&!u.pair_id?<section className="panel"><h2>{t('ממתינים לשחקן השני','Waiting for the second player')}</h2><p>{wife?t('בקשי ממנו לפתוח את אותה כתובת ולבחור ״הבעל״. המשחק ייפתח לשניכם אוטומטית.','Ask him to open the same address and choose “Husband.” The game will open for you both automatically.'):t('בקש ממנה לפתוח את אותה כתובת ולבחור ״האישה״. המשחק ייפתח לשניכם אוטומטית.','Ask her to open the same address and choose “Wife.” The game will open for you both automatically.')}</p></section>:<>
   {s&&<>
   {paired&&<p className="paired-status" id="paired-status" tabIndex={-1} role="status"><strong>{t('מצב המפגש','Session status')}: </strong><span>{state?.play?.state==='cancelled'?t('המפגש בוטל','Session cancelled'):state?.play?.state==='closed'?t('השיחה נסגרה','Conversation closed'):ended?label(s.status):held?t('מושהה','Paused'):s.started?t('פעיל','Active'):t('ממתין להסכמה','Awaiting consent')}</span></p>}
    <section className="panel next-step" aria-label={storyAvailable?t('ניהול המפגש','Session controls'):t('הצעד הבא','Next step')}>
-     {!storyAvailable&&<>
+      {!storyAvailable&&!(!paired&&!wife&&play&&tab==='missions'&&current?.status==='pending')&&<>
        <h2>{t('הצעד הבא שלנו','Our next step')}</h2>
        <p>{nextStep}</p>
      </>}
@@ -312,7 +341,7 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
     </>:<>
       {sections.filter(([id])=>primaryAreas.includes(id)).map(area)}
       <button type="button" className="private-nav-toggle" data-current={!!currentExtra} aria-expanded={moreOpen} aria-controls="private-nav-extra" onClick={()=>setMoreOpen(open=>!open)}>
-        {t('עוד','More')}
+        <AreaMark name="more"/>{t('עוד','More')}
         {currentExtra&&<span className="sr-only">: {t(currentExtra[1],currentExtra[2])}</span>}
         {unread>0&&<><span className="private-nav-dot" aria-hidden="true"/><span className="sr-only"> · {t('יש עדכונים שלא נקראו','Unread updates')}</span></>}
       </button>
@@ -322,12 +351,13 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
        <h2 id="private-bookmark-title">{t('ההזמנה האחרונה שאושרה','Last approved invitation')}</h2>
        <p><bdi>{latestBookmark.title}</bdi></p>
        <div className="storybook-actions">
-         <PinButton s={s} kind="mission" target={latestBookmark.id} t={t} run={run} action={action}/>
+          <PinButton s={s} kind="mission" target={latestBookmark.id} t={t} run={run} action={action}/>
+          <a href="#reflection-appreciation">{t('מה נרצה לזכור?','What should we remember?')}</a>
          <button type="button" className="quiet" onClick={()=>{setClosedBookmark(latestBookmark.id);save('hr-story-closed',latestBookmark.id);requestAnimationFrame(()=>document.getElementById('private-next-page')?.focus());}}>{t('הסתרה','Dismiss')}</button>
        </div>
      </section>}
      {storyAvailable&&<div id="private-next-page" tabIndex={-1}>
-       <PrivateStory t={t} onChoose={chooseStoryPreset} favorite={favoriteInvitation?{
+        <PrivateStory t={t} completed={gardenTotal} onCheckIn={openCheckIn} onChoose={chooseStoryPreset} favorite={favoriteInvitation?{
          title:lang==='he'?favoriteInvitation.title:favoriteInvitation.titleEn??favoriteInvitation.title,
          text:lang==='he'?favoriteInvitation.text:favoriteInvitation.textEn??favoriteInvitation.text,
        }:undefined}/>
@@ -340,7 +370,10 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
       <button type="button" aria-pressed={inspiration==='library'} onClick={()=>{setInspiration('library');setTag('');}}>{t('ספריית השראה','Idea library')}</button>
       <button type="button" aria-pressed={inspiration==='punishments'} onClick={()=>{setInspiration('punishments');setTag('');}}>{t('השראת עונשים','Punishments inspiration')}</button>
     </div>}
-   {tab==='dashboard'&&<DashboardTab s={s} u={u} wife={wife} ended={ended} held={held} play={play} now={now} lang={lang} t={t} date={date} label={label} run={run} action={action} nudgeDue={nudgeDue} dismissNudge={dismissNudge} progress={progress} weekly={weekly} badges={badges} streaks={streaks} queen={state?.queenLevel} digest={state?.digest} adorationTally={state?.adorationTally} spark={state?.spark} ratingLabel={ratingLabel} moodLabel={moodLabel} favourite={favourite} nextScheduled={nextScheduled} notes={notes} notesFull={notesFull} awaitingReview={awaitingReview} pendingRewards={pendingRewards} recentApproved={recentApproved} needsCare={needsCare} keysHintSeen={keysHintSeen} setKeysHintSeen={setKeysHintSeen} moodOrder={moodOrder} nightMood={nightMood} lastMood={lastMood} chooseMood={chooseMood} sendSteps={sendSteps} nightBlock={nightBlock} askNight={askNight} saveOpen={saveOpen} setSaveOpen={setSaveOpen} eveningName={eveningName} setEveningName={setEveningName} savedFull={savedFull} saveEvening={saveEvening} savedList={savedList} sendBlock={sendBlock} cap={cap} usedNow={usedNow} limitMessage={limitMessage} askRun={askRun} lastNight={lastNight} nightApproved={nightApproved} nightMissions={nightMissions} choosePace={choosePace} finishOnboarding={finishOnboarding} closedNow={closedNow} windowHours={windowHours} reopenHours={reopenHours} askClose={askClose} quickBlock={quickBlock} barPresets={barPresets} askPreset={askPreset} quickAt={quickAt} setQuickAt={setQuickAt} askQuick={askQuick} sayOpen={sayOpen} setSayOpen={setSayOpen} sayText={sayText} setSayText={setSayText} sayDraft={sayDraft} setSayDraft={setSayDraft} sayReady={sayReady} deck={deck} skipDeck={skipDeck} gardenTotal={gardenTotal} useIdea={useIdea} askSeason={askSeason} askStopSeason={askStopSeason}/>}
+   {tab==='dashboard'&&<DashboardTab privateMode={!paired}
+     s={s} u={u} wife={wife} ended={ended} held={held} play={play} now={now} lang={lang} t={t} date={date} label={label} run={run} action={action} nudgeDue={nudgeDue} dismissNudge={dismissNudge} progress={progress} weekly={weekly} badges={badges} streaks={streaks} queen={state?.queenLevel} digest={state?.digest} adorationTally={state?.adorationTally} spark={state?.spark} ratingLabel={ratingLabel} moodLabel={moodLabel} favourite={favourite} nextScheduled={nextScheduled} notes={notes} notesFull={notesFull} awaitingReview={awaitingReview} pendingRewards={pendingRewards} recentApproved={recentApproved} needsCare={needsCare} keysHintSeen={keysHintSeen} setKeysHintSeen={setKeysHintSeen}
+     moodOrder={moodOrder} nightMood={nightMood} lastMood={lastMood} chooseMood={chooseMood} sendSteps={sendSteps} nightBlock={nightBlock} askNight={askNight} saveOpen={saveOpen} setSaveOpen={setSaveOpen} eveningName={eveningName} setEveningName={setEveningName} savedFull={savedFull} saveEvening={saveEvening} savedList={savedList} sendBlock={sendBlock} cap={cap} usedNow={usedNow} limitMessage={limitMessage} askRun={askRun} lastNight={lastNight} nightApproved={nightApproved} nightMissions={nightMissions} choosePace={choosePace} finishOnboarding={finishOnboarding} closedNow={closedNow} windowHours={windowHours} reopenHours={reopenHours} askClose={askClose}
+     quickBlock={quickBlock} barPresets={barPresets} askPreset={askPreset} quickAt={quickAt} setQuickAt={setQuickAt} askQuick={askQuick} sayOpen={sayOpen} setSayOpen={setSayOpen} sayText={sayText} setSayText={setSayText} sayDraft={sayDraft} setSayDraft={setSayDraft} sayReady={sayReady} deck={deck} skipDeck={skipDeck} gardenTotal={gardenTotal} useIdea={useIdea} askSeason={askSeason} askStopSeason={askStopSeason}/>}
   {tab==='dashboard'&&wife&&s&&<TrophyCase s={s} wife={wife} open={false} t={t} date={date} run={run} action={action}/>}
    {tab==='rewards'&&<RewardsTab s={s} play={play} wife={wife} busy={busy} unreconciled={unreconciled} ended={ended} now={now} rewardDraft={rewardDraft} setRewardDraft={setRewardDraft} setTab={setTab} setComposerOpen={setComposerOpen} t={t} run={run} action={action}/>}
    {(tab==='wishes'||(!paired&&tab==='rewards'))&&<WishesTab s={s} play={play} wife={wife} busy={busy} unreconciled={unreconciled} lang={lang} t={t} run={run} action={action}/>}
@@ -354,7 +387,7 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
    {(tab==='inbox'||tab==='updates')&&<InboxTab s={s} u={u} lang={lang} t={t} label={label} run={run} action={action}/>}
    {(tab==='history'||tab==='updates')&&<><HistoryTab s={s} lang={lang} t={t} label={label} displayName={displayName}/><TrophyCase s={s} wife={wife} open={true} t={t} date={date} run={run} action={action}/></>}
    <BeforePlay t={t} community={!!paired}/>
-   <details className="panel" aria-label={t('צ׳ק־אין משותף','Shared check-in')}><summary><h2>{t('איך אנחנו עכשיו?','How are we right now?')}</h2></summary><p>{t('לא חובה. שניכם רואים את התשובות; זו אינה הסכמה או תנאי למשחק. אפשר לעדכן גם בהשהיה.','Optional. Both see the answers; this is not consent or a requirement to play. Updates are welcome during holds.')}</p>
+   <details ref={checkInPanel} className="panel" aria-label={t('צ׳ק־אין משותף','Shared check-in')}><summary><h2>{t('איך אנחנו עכשיו?','How are we right now?')}</h2></summary><p>{t('לא חובה. שניכם רואים את התשובות; זו אינה הסכמה או תנאי למשחק. אפשר לעדכן גם בהשהיה.','Optional. Both see the answers; this is not consent or a requirement to play. Updates are welcome during holds.')}</p>
     <div className="row">{[u.id,...Object.keys(s.checkIns??{}).filter(id=>id!==u.id)].map(id=>{const entry=s.checkIns?.[id];return <p key={id}><strong>{displayName(id)}</strong>: {entry?`${entry.minutes} ${t('דקות','minutes')} · ${t('אנרגיה','Energy')}: ${label(entry.energy)} · ${t('מצב רוח','Mood')}: ${label(entry.mood)}`:t('עדיין לא שותף','Not shared yet')}</p>;})}{!Object.keys(s.checkIns??{}).some(id=>id!==u.id)&&<p><strong>{t('השותף/ה','Partner')}</strong>: {t('עדיין לא שותף','Not shared yet')}</p>}</div>
     <form onSubmit={e=>{e.preventDefault();void run(()=>action('checkin',checkIn));}}><fieldset disabled={busy||unreconciled||ended}><legend>{t('הצ׳ק־אין שלי','My check-in')}</legend><div className="row">
       <label>{t('דקות פנויות','Available minutes')}<input type="number" min={1} max={1440} step={1} required value={checkIn.minutes} onChange={e=>setCheckIn({...checkIn,minutes:Number(e.target.value)})}/></label>
@@ -372,5 +405,5 @@ export function GameApp({paired}: {paired?:{id:string;lang:'he'|'en';revision:nu
     {sheet.steps&&<ol className="sheet-steps">{sheet.steps.map((step,index)=><li key={index}><strong>{step.offset}</strong> · {step.title}{step.text&&step.text!==step.title&&<p className="preserve small">{step.text}</p>}<span className="small">{step.points} {t('נק׳','pts')}</span></li>)}</ol>}
      <div className="row"><button type="button" autoFocus onClick={()=>setSheet(null)}>{t('ביטול','Cancel')}</button><button type="button" className={sheet.danger?'danger':'primary'} disabled={!sheet.danger&&(busy||unreconciled||unknownOutcome||!!(paired&&archiveLocked))} onClick={()=>{const confirm=sheet.onConfirm;setSheet(null);confirm();}}>{sheet.confirm}</button></div>
   </>}</dialog>
-    </Shell>{!paired&&<footer className="accessibility-footer"><span>HER RULES · {t('הבחירה נשארת בידיים שלכם','Your choice, always')}</span><p>{t('ללא העלאת מדיה, התראות דחיפה או משחק מסתעף. אין הבטחת התראה כשהאפליקציה סגורה.','No media uploads, push notifications or branching gameplay. Delivery alerts are not guaranteed while the app is closed.')}</p><a href="/legacy/">{t('הדגמה מקומית ישנה — זהויות והסכמה מדומות','Legacy local demo — simulated identities and consent')}</a><AccessibilityStatement t={t}/></footer>}</></BusyContext.Provider>;
+    </Shell>{!paired&&<footer className="accessibility-footer"><span>HER RULES · {t('הבחירה נשארת בידיים שלכם','Your choice, always')}</span><p>{t('אפשר להפעיל התראות דיסקרטיות בהעדפות. המסירה תלויה בדפדפן ובמכשיר.','Enable discreet alerts in Preferences. Delivery depends on your browser and device.')}</p><AccessibilityStatement t={t}/></footer>}</></BusyContext.Provider>;
 }

@@ -16,6 +16,8 @@ import { SEASON_DAY_MS, seasonItemFor, seasonPack, seasonStartDefault } from '..
 import { TROPHY_LIMIT, trophyEntries, type TrophyEntry, type TrophyPin, type TrophySource } from '../src/trophies.ts';
 import { AUCTION_LIMITS, highestBid, settleAuction, type AuctionOutcome } from '../src/auctions.ts';
 import { hrMode } from './mode.ts';
+import { privatePush, type PushTransport } from './private-push.ts';
+import { privateAlertEvents } from '../src/notifications.ts';
 import { pkcePair, randomKey, type PublicIdentityProvider, type PublicProvider } from './public-auth.ts';
 import { CAMERA_CONSENT_VERSION, VERIFICATION_CONSENT_VERSION } from '../src/verification-consent.ts';
 import { VERIFICATION_ATTEMPTS_PER_DAY, VERIFICATION_MEDIA_MAX_ITEMS, cameraLivenessSchema, decodeImage, hasConsentVersion, hasVerificationConsent, legacyVerificationDirectory, loadVerificationMedia, purgeExpiredVerificationMedia, queueStalledVerificationReviews, requireVerified, retentionMs, storeVerificationMedia, type PublicVerifier, type PublicVerifierResult } from './public-verification.ts';
@@ -81,7 +83,7 @@ function settleAuctions(s: Session, now: number) {
     notice(s, 'auction-close', 'server');
   }
 }
-function advance(s: Session,paired=false) {
+function advance(s: Session,deliverDue=true) {
   const now = Date.now();
   if (!terminal(s) && s.started && !suspended(s)) {
     // Unlimited sessions never count down and never expire; scheduled deliveries still run on time.
@@ -89,9 +91,9 @@ function advance(s: Session,paired=false) {
       s.remaining = Math.max(0, s.remaining - (now - s.last));
       if (!s.remaining) { s.status = 'expired'; notice(s, 'expired', 'server'); }
     }
-    if(paired&&terminal(s)){
+    if(terminal(s)){
       for(const m of s.missions)if(!['approved','refused','cancelled'].includes(m.status))m.status='cancelled';
-    }else for (const m of s.missions) if (m.status === 'queued' && m.scheduledAt! <= now) { m.status = 'pending'; m.deliveredAt = now; notice(s, 'mission-delivered', 'server',m.surprise?{missionId:m.id}:undefined); repeatSuccessor(s,m,now); }
+    }else if(deliverDue)for (const m of s.missions) if (m.status === 'queued' && m.scheduledAt! <= now) { m.status = 'pending'; m.deliveredAt = now; notice(s, 'mission-delivered', 'server',m.surprise?{missionId:m.id}:undefined); repeatSuccessor(s,m,now); }
   }
   settleAuctions(s, now);
   s.last = now;
@@ -145,9 +147,18 @@ function trophySource(s: Session, shown: { id?: string; title?: string; text?: s
     reflection: id => s.reflections?.[id],
   };
 }
+const hiddenMissions = (s: Session) => new Set(s.missions.filter(m=>m.surprise&&!m.revealedAt).map(m=>m.id));
+const noticeVisible = (n:{event:string;missionId?:string},hidden:Set<string>) => !n.missionId||!hidden.has(n.missionId);
+// A sealed envelope is visible on delivery, but its mission reference stays hidden.
+function deliveryNotice<T extends {event:string; missionId?:string}>(notice:T) {
+  if(notice.missionId&&(notice.event==='deliver'||notice.event==='mission-delivered')){
+    return {...notice,missionId:undefined};
+  }
+  return notice;
+}
 function visible(s: Session, user: User, paired=false) {
   if(user.role==='wife')return {...s,seasonProgress:seasonProgressOf(s),trophies:trophyEntries(s.pins,user,trophySource(s,s.missions))};
-  const hidden=new Set(s.missions.filter(m=>m.surprise&&!m.revealedAt).map(m=>m.id));
+  const hidden=hiddenMissions(s);
   // A queued non-secret surprise is sealed: he sees that something is coming and when, never its category. Secret items stay fully hidden until delivery.
   // Season packs are her plan: he sees each occurrence only once it is delivered.
   const missions:Partial<Mission>[]=s.missions.flatMap((m):Partial<Mission>[]=>{
@@ -158,7 +169,8 @@ function visible(s: Session, user: User, paired=false) {
     if(m.replacementId&&(hidden.has(m.replacementId)||(paired&&!s.missions.some(other=>other.id===m.replacementId&&other.deliveredAt)))){const {replacementId,...rest}=m;return [rest];}
     return [m];
   });
-  const allowed=(n:any)=>!n.missionId||(!hidden.has(n.missionId)&&(!paired||missions.some(m=>m.id===n.missionId&&m.title!==undefined)));
+  if(!paired)s={...s,history:s.history.map(deliveryNotice),inbox:s.inbox.map(deliveryNotice)};
+  const allowed=(n:any)=>noticeVisible(n,hidden)&&(!n.missionId||!paired||missions.some(m=>m.id===n.missionId&&m.title!==undefined));
   return { ...s, commands:undefined, notes:undefined, whispers:undefined, whisperSent:(s.whispers??[]).length, spark:undefined, savedEvenings:undefined, chapterState:undefined, adoration:undefined, seasonProgress:seasonProgressOf(s), trophies:trophyEntries(s.pins,user,trophySource(s,missions)), pins:s.pins?.map(({ref,...pin})=>pin), missions, history:s.history.filter(allowed),inbox:s.inbox.filter(allowed), ...(s.sequence?{sequence:s.sequence.filter(id=>missions.some(m=>m.id===id))}:{}),
     ...(paired?{nights:undefined,proposals:s.proposals?.map(({missionId,...p})=>missionId&&missions.some(m=>m.id===missionId&&m.title!==undefined)?{...p,missionId}:p)}:{}) };
 }
@@ -175,8 +187,14 @@ function runNight(s: Session, mood: 'soft'|'playful'|'strict', lang: 'he'|'en', 
   return night;
 }
 // cameraEnabled is the IDSWYFT_CAMERA_ENABLED flag (read by server/index.ts). cameraConsentVersion is a test seam; production uses the shared constant.
-export async function createApp(pool: Pool, origin: string, providers: Partial<Record<PublicProvider, PublicIdentityProvider>> = {}, verifier?: PublicVerifier, options: { cameraEnabled?: boolean; cameraConsentVersion?: string | null } = {}) {
+export async function createApp(pool: Pool, origin: string, providers: Partial<Record<PublicProvider, PublicIdentityProvider>> = {}, verifier?: PublicVerifier, options: { cameraEnabled?: boolean; cameraConsentVersion?: string | null; pushTransport?: PushTransport } = {}) {
   const mode = hrMode();
+  const roleKeys = mode === 'private' && (process.env.HR_WIFE_KEY || process.env.HR_HUSBAND_KEY)
+    ? {wife:process.env.HR_WIFE_KEY??'', husband:process.env.HR_HUSBAND_KEY??''} : null;
+  if(roleKeys && (roleKeys.wife===roleKeys.husband || Object.values(roleKeys).some(key=>key.trim().length<12 || key.length>128 || /[\r\n]/.test(key))))
+    throw new Error('Set both HR_WIFE_KEY and HR_HUSBAND_KEY to different 12–128 character passphrases');
+  // Previously issued cookies must not grant access after enabling or rotating keys.
+  const sessionHash = (token:string) => hash(roleKeys ? JSON.stringify([token,roleKeys.wife,roleKeys.husband]) : token);
   if (mode === 'public') adminHashFromEnv();
   const configured = new URL(origin);
   if (configured.origin !== origin || (process.env.NODE_ENV === 'production' && configured.protocol !== 'https:')) throw new Error('APP_ORIGIN must be an exact origin; production requires HTTPS');
@@ -197,6 +215,7 @@ export async function createApp(pool: Pool, origin: string, providers: Partial<R
   await pool.query(await readFile(new URL('../db/015-public-verification-media.sql', import.meta.url), 'utf8'));
   await pool.query(await readFile(new URL('../db/016-public-profiles.sql', import.meta.url), 'utf8'));
   await pool.query(await readFile(new URL('../db/017-public-profile-photos.sql', import.meta.url), 'utf8'));
+  await pool.query(await readFile(new URL('../db/018-private-push.sql', import.meta.url), 'utf8'));
   const app = express(); app.disable('x-powered-by');
   app.set('trust proxy',process.env.TRUST_PROXY?.split(',').map(v=>v.trim())||false);
   // Public mode shows reviewer images as blob: object URLs; private mode keeps its existing policy.
@@ -258,16 +277,40 @@ export async function createApp(pool: Pool, origin: string, providers: Partial<R
     return {...u,pair_id:game.pair_id};
   }
   async function auth(req: Request): Promise<User> {
-    const r = await pool.query('SELECT u.id,u.email,u.nickname,u.role,u.pair_id FROM users u JOIN auth_sessions a ON a.user_id=u.id WHERE a.hash=$1 AND a.expires>now()', [hash(tokenOf(req))]);
+    const r = await pool.query('SELECT u.id,u.email,u.nickname,u.role,u.pair_id FROM users u JOIN auth_sessions a ON a.user_id=u.id WHERE a.hash=$1 AND a.expires>now()', [sessionHash(tokenOf(req))]);
     if(!r.rows[0])fail(401,'Please sign in');
     return transaction(c=>claimPlayer(c,r.rows[0]));
   }
-  async function login(res: Response, user: User) {
-    const token = randomBytes(32).toString('hex');
-    await pool.query("INSERT INTO auth_sessions VALUES($1,$2,now()+interval '7 days')", [hash(token), user.id]);
+  const push = mode==='private' ? await privatePush(app,pool,origin,auth,req=>sessionHash(tokenOf(req)),sessionHash('private-push'),options.pushTransport) : null;
+  async function login(req: Request, res: Response, user: User) {
+    const token = randomBytes(32).toString('hex'), nextHash=sessionHash(token);
+    await transaction(async c=>{
+      await c.query("INSERT INTO auth_sessions VALUES($1,$2,now()+interval '7 days')", [nextHash, user.id]);
+      if(tokenOf(req)){
+        const previous=sessionHash(tokenOf(req));
+        // Re-entry for the same player keeps existing cookies valid, but only the
+        // replacement cookie owns this browser's push registration. Role switches revoke it.
+        await c.query('DELETE FROM auth_sessions WHERE hash=$1 AND user_id<>$2',[previous,user.id]);
+        await c.query(`UPDATE private_push_subscriptions p SET session_hash=$1 FROM auth_sessions a
+          WHERE p.session_hash=a.hash AND a.hash=$2 AND a.user_id=$3 AND a.expires>now()`,[nextHash,previous,user.id]);
+      }
+    });
     res.cookie('hr_session', token, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 7*86400000, path: '/' });
   }
   if (mode === 'public') app.use(['/api/register', '/api/login', '/api/guest'], (_req: Request, res: Response) => res.status(404).json({ error: 'Unknown endpoint' }));
+  if(mode==='private')app.get('/api/private/access',(_req,res)=>res.json({protected:!!roleKeys}));
+  if(roleKeys){
+    app.post(['/api/register','/api/login'],(_req,res)=>res.status(403).json({error:'Use private role entry'}));
+    app.post('/api/guest',async(req,_res,next)=>{
+      await rate(req,'private-entry',20);
+      const {role,passphrase,...rest}=req.body;
+      if((role!=='wife'&&role!=='husband') || typeof passphrase!=='string' ||
+        !timingSafeEqual(Buffer.from(hash(passphrase)),Buffer.from(hash(roleKeys[role as 'wife'|'husband']))))
+        fail(403,'Invalid role passphrase');
+      req.body={role,...rest};
+      next();
+    });
+  }
   app.post('/api/register', async (req,res) => {
     await rate(req,'register',20);
     const b = z.object({ email:z.email().max(254).transform(v=>v.toLowerCase()), password:z.string().min(12).max(128), role:z.enum(['wife','husband']), adult:z.literal(true) }).parse(req.body);
@@ -276,7 +319,7 @@ export async function createApp(pool: Pool, origin: string, providers: Partial<R
       const r=await c.query('INSERT INTO users(id,email,password,role,adult) VALUES($1,$2,$3,$4,true) RETURNING id,email,nickname,role,pair_id',[randomUUID(),b.email,`${salt}:${digest}`,b.role]);
       return claimPlayer(c,r.rows[0]);
     });
-    await login(res,user);res.json({user});
+    await login(req,res,user);res.json({user});
   });
   app.post('/api/guest', async (req,res) => {
     const b=z.strictObject({nickname:z.string().trim().min(1).max(40).regex(/^[^\p{Cc}\p{Cf}]+$/u).optional(),role:z.enum(['wife','husband']),adult:z.literal(true)}).parse(req.body);
@@ -286,7 +329,7 @@ export async function createApp(pool: Pool, origin: string, providers: Partial<R
       const r=await c.query('INSERT INTO users(id,nickname,role,adult) VALUES($1,$2,$3,true) RETURNING id,email,nickname,role,pair_id',[randomUUID(),b.nickname??(b.role==='wife'?'Wife':'Husband'),b.role]);
       return claimPlayer(c,r.rows[0]);
     });
-    await login(res,user);res.json({user});
+    await login(req,res,user);res.json({user});
   });
   app.post('/api/login', async (req,res) => {
     await rate(req,'login',40);
@@ -296,10 +339,10 @@ export async function createApp(pool: Pool, origin: string, providers: Partial<R
     const actual = await scrypt(b.password,salt,64) as Buffer;
     if (!timingSafeEqual(actual,Buffer.from(digest,'hex')) || !u) fail(401,'Invalid credentials');
     const user=await transaction(c=>claimPlayer(c,u));
-    await login(res,user);res.json({ok:true});
+    await login(req,res,user);res.json({ok:true});
   });
   app.get('/api/ideas',async(req,res)=>{await auth(req);res.json({ideas:(await pool.query('SELECT * FROM imported_ideas ORDER BY id')).rows});});
-  app.post('/api/logout', async (req,res) => { await pool.query('DELETE FROM auth_sessions WHERE hash=$1',[hash(tokenOf(req))]); res.clearCookie('hr_session',{ path:'/' }); res.json({ok:true}); });
+  app.post('/api/logout', async (req,res) => { await pool.query('DELETE FROM auth_sessions WHERE hash=$1',[sessionHash(tokenOf(req))]); res.clearCookie('hr_session',{ path:'/' }); res.json({ok:true}); });
   if (mode === 'public') {
     const providerName = z.enum(['google','apple']);
     const callbackUrl = (name: PublicProvider) => `${origin}/api/public/auth/${name}/callback`;
@@ -1089,7 +1132,7 @@ export async function createApp(pool: Pool, origin: string, providers: Partial<R
         s.status='stopped';
         for(const m of s.missions)if(!['approved','refused','cancelled'].includes(m.status))m.status='cancelled';
       }
-      if(s.started||terminal(s))advance(s,true);else s.last=Date.now();
+      if(s.started||terminal(s))advance(s);else s.last=Date.now();
       const save=()=>c.query('UPDATE public_game_sessions SET data=$2 WHERE id=$1',[id,JSON.stringify(s)]);
       return {u,s,save,state,row};
     }
@@ -1283,18 +1326,32 @@ export async function createApp(pool: Pool, origin: string, providers: Partial<R
     });
   }
   const listeners = new Map<string,Set<Response>>();
+  // Only inspect the new suffix after COMMIT. A replay returns its old result
+  // without appending a notice, and revealing an old surprise cannot backfill it.
+  function pushPartner(actor:User,s:Session,start=0) {
+    if(!push||s.inbox.length===start)return;
+    const hidden=actor.role==='wife'?hiddenMissions(s):new Set<string>();
+    for(let i=start;i<s.inbox.length;i++){
+      const n=s.inbox[i],event=s.history[s.history.length-s.inbox.length+i];
+      if(event?.by!==actor.id||event.event!==n.event||!privateAlertEvents.has(n.event)||!noticeVisible(deliveryNotice(n),hidden))continue;
+      void push(actor,n.id).catch(()=>{}); // best effort; never log endpoints or affect the committed response
+    }
+  }
   const emit = (pair: string) => { for(const res of listeners.get(pair) || []) res.write('data: refresh\n\n'); };
   app.get('/api/events', async (req,res) => {
     const u = await auth(req); if (!u.pair_id) fail(409,'Pair first');
-    res.set({'Content-Type':'text/event-stream','Connection':'keep-alive','X-Accel-Buffering':'no'}); res.flushHeaders();
+    res.set({'Content-Type':'text/event-stream','Connection':'keep-alive','X-Accel-Buffering':'no','Cache-Control':'no-store, no-transform'}); res.flushHeaders();
     const set = listeners.get(u.pair_id!) || new Set<Response>(); listeners.set(u.pair_id!,set); set.add(res); res.write('data: refresh\n\n');
     const timer = setInterval(async()=>{ try { await auth(req); res.write(': heartbeat\n\n'); } catch { res.end(); } },15000);
     req.on('close',()=>{ clearInterval(timer); set.delete(res); if (!set.size) listeners.delete(u.pair_id!); });
   });
-  async function locked(c: PoolClient, id: string, u: User, tick=true) {
+  async function locked(c: PoolClient, id: string, u: User, op?:string) {
     const r=await c.query('SELECT * FROM sessions WHERE id=$1 FOR UPDATE',[uuid.parse(id)]);
     if(!r.rows[0] || r.rows[0].pair_id!==u.pair_id) fail(403,'Session unavailable');
-    const s=r.rows[0].data as Session; if(tick)advance(s); return s;
+    const s=r.rows[0].data as Session;
+    // A safety action must not itself reveal an overdue queued invitation.
+    if(op!=='reflection')advance(s,op!=='pause'&&op!=='stop'&&op!=='restart');
+    return s;
   }
   async function save(c:PoolClient,s:Session) {await c.query('UPDATE sessions SET status=$2,data=$3 WHERE id=$1',[s.id,s.status,JSON.stringify(s)]);}
   // Her adoration queue for one session: waiting = not revealed yet, ready = revealed but not sipped.
@@ -1331,7 +1388,7 @@ export async function createApp(pool: Pool, origin: string, providers: Partial<R
       }
       return {sessions:values,ensured,queen:u.role==='wife'?queenLevel(queenProgress(allMissions)):undefined,adoration:u.role==='wife'?adorationTally(allMissions):undefined,spark};
     });
-    if(ensured&&u.pair_id)emit(u.pair_id);
+    if(ensured&&u.pair_id){emit(u.pair_id);pushPartner(u,ensured);}
     // Derived per viewer on every read; the digest is never stored or pushed.
     const digest=weeklyDigest(sessions.flatMap((view:any)=>view.missions),u.role,now);
     res.json({user:u,mode,sessions,serverNow:Date.now(),digest,...(queen?{queenLevel:queen}:{}),...(adoration?{adorationTally:adoration}:{}),...(spark?{spark}:{})});
@@ -1342,16 +1399,23 @@ export async function createApp(pool: Pool, origin: string, providers: Partial<R
     const b=z.object({terms:z.string().trim().max(4000).default(''),minutes:z.number().int().min(1).max(525600).optional()}).parse(req.body);
     const s=newSession(b.terms,b.minutes);notice(s,'session-created',u.id);
     await transaction(async c=>{await c.query('SELECT id FROM pairs WHERE id=$1 FOR UPDATE',[u.pair_id]);const old=(await c.query("SELECT id FROM sessions WHERE pair_id=$1 AND status NOT IN ('stopped','expired')",[u.pair_id])).rows;for(const {id} of old){const previous=await locked(c,id,u);await save(c,previous);if(!terminal(previous))fail(409,'A session is already active');}await c.query('INSERT INTO sessions VALUES($1,$2,$3,$4)',[s.id,u.pair_id,s.status,JSON.stringify(s)]);});
-    emit(u.pair_id!);res.json({session:visible(s,u)});
+    emit(u.pair_id!);pushPartner(u,s);res.json({session:visible(s,u)});
   });
   app.post('/api/sessions/:id/:op',async(req,res)=>{
     const u=await auth(req),op=req.params.op as string,b=req.body;
-    const result=await transaction(async c=>{
-       const s=await locked(c,req.params.id as string,u,op!=='reflection');
-       return gameAction(c,s,u,op,b);
+    const {result,s,start}=await transaction(async c=>{
+       // Session creation and /state lock the pair first. Keep the same order when
+       // replacing a session, including the FK check on the new row.
+       if(op==='restart'||op==='stop')await c.query('SELECT id FROM pairs WHERE id=$1 FOR UPDATE',[u.pair_id]);
+       const s=await locked(c,req.params.id as string,u,op);
+       const start=s.inbox.length;
+       const result=await gameAction(c,s,u,op,b);
+       return {result,s,start};
     });
     if(result.terminal)fail(409,'Session is terminal');
-    if(u.pair_id)emit(u.pair_id);res.json(result);
+    if(u.pair_id)emit(u.pair_id);
+    pushPartner(u,s,start);
+    res.json(result);
   });
   // The caller owns authorization, time advancement, and the transaction.
   // Only this function implements the game's mutations.
@@ -1393,19 +1457,21 @@ export async function createApp(pool: Pool, origin: string, providers: Partial<R
          if(!mission)fail(404,'Mission unavailable');
        }
       let response:any={ok:true};
-      if(op==='stop'){s.status='stopped';for(const m of s.missions)if(!['approved','refused','cancelled'].includes(m.status))m.status='cancelled';}
-      // Restart closes the current play, archives it (its record stays for queen progress and awards) and opens a fresh,
-      // clean session that carries over the balances and preferences — never missions, history or feeds.
-       else if(op==='restart'){
-         if(paired)fail(404,'Unknown action');
-         if(!u.pair_id)fail(409,'No pair');
+      if(op==='stop'||op==='restart'){
+        if(paired&&op==='restart')fail(404,'Unknown action');
         s.status='stopped';for(const m of s.missions)if(!['approved','refused','cancelled'].includes(m.status))m.status='cancelled';
-        await save(c,s); // free the one-live-session slot before opening the fresh one
-        const fresh=newSession('');
-        Object.assign(fresh,{points:s.points,herPoints:s.herPoints},s.persona?{persona:s.persona}:{},s.wheelCost!==undefined?{wheelCost:s.wheelCost}:{});
-        notice(fresh,'session-created',u.id);
-        await c.query('INSERT INTO sessions VALUES($1,$2,$3,$4)',[fresh.id,u.pair_id,fresh.status,JSON.stringify(fresh)]);
-        response={ok:true,session:fresh.id};
+        // Private /state automatically opens a game after stop. While paused,
+        // create it here atomically so neither entry path releases anyone's hold.
+        if(!paired&&(op==='restart'||suspended(s))){
+          if(!u.pair_id)fail(409,'No pair');
+          await save(c,s);
+          const fresh=newSession('');
+          fresh.pauses=[...s.pauses];
+          if(op==='restart')Object.assign(fresh,{points:s.points,herPoints:s.herPoints},s.persona?{persona:s.persona}:{},s.wheelCost!==undefined?{wheelCost:s.wheelCost}:{});
+          notice(fresh,'session-created',u.id);
+          await c.query('INSERT INTO sessions VALUES($1,$2,$3,$4)',[fresh.id,u.pair_id,fresh.status,JSON.stringify(fresh)]);
+          if(op==='restart')response={ok:true,session:fresh.id};
+        }
       }
       else if(op==='pause'){if(!s.pauses.includes(u.id))s.pauses.push(u.id);}
       else if(op==='resume'){s.pauses=s.pauses.filter(id=>id!==u.id);}
@@ -1555,7 +1621,7 @@ export async function createApp(pool: Pool, origin: string, providers: Partial<R
       }
       else {
         // Stopping a repeating chain, his private adoration and her daily spark stay available during either personal pause.
-         if(!['repeat-stop','adore','spark-reroll','spark-dismiss'].includes(op)&&!(paired&&op==='refuse'))gameplay();
+         if(!['refuse','repeat-stop','adore','spark-reroll','spark-dismiss'].includes(op))gameplay();
         if(op==='auction'){
           wife();const data=z.object({title:z.string().trim().min(1).max(160),description:text,minBid:z.number().int().min(1).max(AUCTION_LIMITS.maxBid),closesAt:z.number().int()}).parse(b);
           const now=Date.now();
@@ -1738,7 +1804,7 @@ export async function createApp(pool: Pool, origin: string, providers: Partial<R
           else if(op==='cancel'){if(['approved','refused'].includes(m.status))fail(409,'Mission already final');const wasRepeating=m.status==='queued'&&!!m.repeat&&!m.repeatStopped;m.status='cancelled';if(wasRepeating)repeatSuccessor(s,m,Date.now());}
            else if(op==='reveal'){if(!m.surprise||!m.deliveredAt||m.status!=='pending')fail(409,'Pending surprise required');if(m.revealedAt){await persist();return {ok:true};}m.revealedAt=Date.now();}
           else if(op==='ack'){if(m.surprise&&!m.revealedAt)fail(409,'Reveal invitation first');if(!['pending','acknowledged'].includes(m.status))fail(409,'Pending mission required');m.status='acknowledged';m.acknowledgedAt??=Date.now();}
-           else if(op==='refuse'){if(!['pending','acknowledged','revision','adjustment','refused'].includes(m.status)&&!(paired&&m.status==='submitted'))fail(409,'Mission cannot be refused here');m.status='refused';}
+           else if(op==='refuse'){if(!['pending','acknowledged','revision','adjustment','submitted','refused'].includes(m.status))fail(409,'Mission cannot be refused here');m.status='refused';}
           else if(op==='adjust'){
             if(m.surprise&&!m.revealedAt)fail(409,'Reveal invitation first');
             if(!['pending','acknowledged','revision'].includes(m.status))fail(409,'Pending, acknowledged or returned invitation required');
@@ -1785,7 +1851,7 @@ export async function createApp(pool: Pool, origin: string, providers: Partial<R
               if(s.autoProgress===true&&next?.status==='draft'&&next.revision===s.revision){next.status='pending';next.deliveredAt=Date.now();notice(s,'mission-delivered','server',next.surprise?{missionId:next.id}:undefined);}
              }else {
                m.status='revision';
-               if(paired)m.returnReason=z.string().trim().max(1000).optional().parse(b.reason);
+               m.returnReason=z.string().trim().max(1000).optional().parse(b.reason);
              }
             response={mission:m.id,submissionVersion:version,status:m.status,points:s.points};
           }

@@ -22,9 +22,16 @@ npm.cmd run dev
 
 Open **http://localhost:3000** in two separate browser profiles or devices. Select wife in one, husband in the other, then self-attest adulthood. Both identities are already paired. A session opens automatically for the pair, and no agreement approval is required. The wife can draft/send/schedule; the husband acknowledges before simple or written completion; the wife reviews for a single point award.
 
-Login cookies expire after seven days. Signing out, clearing cookies, or changing browsers is fine: choose the same role again. Anyone who can reach the app can enter either role; keep its address privately reachable.
+Login cookies expire after seven days. To protect your game, set **both** `HR_WIFE_KEY` and `HR_HUSBAND_KEY` in the server process environment to different, randomly generated passphrases (12–128 characters each), then restart and use HTTPS. `.env` is not loaded automatically. Each person enters their own passphrase when choosing a role. Enabling protection or changing either key requires both people to sign in again, preserving their game. Keep the keys configured across restarts. Without them **anyone with access to the URL can enter either role**.
 
-Surprise-invitation redaction applies only to responses for the husband role. It does not protect a surprise from anyone who can reach the app and enter the wife role, which can see the full draft and invitation.
+Surprise-invitation redaction applies only to responses for the husband role. The wife role can see the full draft and invitation.
+
+### First evening
+
+1. Open **Tonight / הערב**. Agree on boundaries and a stop signal together. Use **How are we right now? / איך אנחנו עכשיו?** to share time, energy and mood.
+2. She chooses a short invitation, edits it, and saves a draft. **Send now** is a separate action. He can reveal it, accept it, ask for a change or decline.
+3. After playing, he selects **Done** or sends a written response. She can approve or request a change with a note. Approval awards points once.
+4. Save a favorite, or share what to repeat or change next time. Either person may pause; only the person who paused can release their pause, even across a restart.
 
 `.env.example` lists environment values, but files are **not automatically loaded**. `DATABASE_URL` is required. `APP_ORIGIN` is the canonical address; additional IP/domain addresses work automatically when the browser sends requests back to the same address serving the game.
 
@@ -68,12 +75,13 @@ The importer validates the entire file before inserting and rolls back on databa
 ## Implemented
 
 - The optional idea wheel draws from all consequence ideas, independently of library filters, and displays the result in a dialog for review or editing. It does not send a mission automatically.
-- On supported browsers, each player can enable notifications using the account control. When the game tab is open but hidden, new partner or server updates produce a generic notification without sensitive content. This is not web push: a closed tab cannot receive notifications. Browser permission and a secure context (HTTPS or localhost) are required.
+- In **Preferences → Enable notifications**, allow browser notifications on each device (HTTPS or localhost). On iPhone, install to the Home Screen and open from there first. **Test notification** checks local display. Live partner updates use SSE while open, with a five-second polling fallback; Web Push can also reach closed tabs on supported devices. Check the status in Preferences to see which mode is active. Alerts omit message text, names and mission details. Disable via **Turn off notifications** or sign out.
+- Server VAPID keys are generated once in PostgreSQL. Registrations are linked to unexpired private login sessions. Outbound HTTPS access to browser push providers is needed for background delivery. Alerts are best effort, with a 60-second TTL. Open the game to see the authoritative state.
 
 - Each session has a reward shop. The wife defines a title, description and nonnegative integer cost; the husband requests a snapshot of a reward. The wife can decline without a charge or approve if the current available balance is sufficient. Requests do not reserve points. Approval is an in-game decision and does not obligate real-world activity.
 - The Rewards tab shows available points, requests and the number of unique approved missions towards five. At five, the wife can open the ordinary mission composer for an optional bonus; no invitation is created or delivered automatically. Progress remains visible during holds and in archived sessions.
 - Salted scrypt passwords; hashed opaque seven-day HttpOnly cookie sessions; logout revocation; exact-Origin mutation checks; PostgreSQL-backed attempt limits.
-- One private game with two reusable role identities. Row-locked entry reuses the same identity even for concurrent/repeated logins. No login attempt limit applies to role entry. Invitation screens and API endpoints were removed.
+- One private game with two reusable role identities. Row-locked entry reuses the same identity even for concurrent/repeated logins. Protected role entry allows 20 attempts per IP per ten minutes and disables legacy email login and registration.
 - No agreement-approval gate: gameplay is open to both players, and only personal pauses or a permanent stop hold it.
 - Independent pauses, owner-only release, irreversible stop and terminal expiry. Safety controls use an independent request path, available during a pending ordinary request. Requests time out after 15 seconds; a subsequent state read cannot establish whether a timed-out request will still commit later. The UI keeps an unknown-outcome warning and blocks ordinary actions until the user explicitly acknowledges the risk; safety remains available. The warning survives reload in the same tab when session storage is available. Retry keys are held in memory, so a same-payload keyed retry uses the same key only while the page remains open; after reload or in another tab it may use a new key. Server clock counts only active time across the union of all suspensions.
 - Wife-owned draft editing, explicit sending, cancellation and scheduling; acknowledgement, penalty-free refusal, simple or written completion, return for revision and one-time review/points. Delivered terms cannot be edited.
@@ -228,7 +236,7 @@ Nothing was deployed externally. To run the built app, `npm.cmd run build`, then
 - `TRUST_PROXY` is optional, comma-separated trusted proxy IPs/CIDRs (Express syntax, e.g. `loopback`). Configure it only when network access is restricted to those proxies; otherwise forwarded IPs are ignored. Rate limits are per trusted client IP, ten-minute fixed windows: guest entry/registration 20, login 40. Shared NATs share a bucket. Without trusted-proxy configuration, a proxy shares one bucket for all clients.
 - Back up PostgreSQL with managed encrypted snapshots or `pg_dump`; regularly restore to an isolated database. Backups and restore procedures have **not** been exercised for production. Never cache `/api` or HTML at a reverse proxy/CDN; redact cookies, bodies and invitation codes in access/error tooling.
 - Run periodic maintenance for expired auth sessions/invitations and old rate-limit windows. Retention, export/deletion policy and account recovery need operational design before real sensitive user data is collected. Session content is stored as database text/JSONB, not end-to-end encrypted.
-- Inbox is the notification fallback until the next application reset. Delivery is evaluated on authorized reads, so scheduled content appears on reconnect/poll; no worker sends a background notification. iOS/Safari installation and real-device behavior require HTTPS/device QA.
+- Inbox is the notification fallback until the next application reset. Scheduled content advances on authorized reads, so scheduled deliveries still require a running tab or a reconnect. iOS/Safari installation and real-device behavior require HTTPS/device QA.
 
 ## Explicit follow-up scope
 

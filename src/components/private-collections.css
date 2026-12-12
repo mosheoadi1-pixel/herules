@@ -1,0 +1,281 @@
+/* Correspondence */
+.private-shell .chat-panel > .messages {
+  margin-block: 1.25rem;
+  padding-block: .5rem;
+  border-block: 1px solid var(--line);
+  scrollbar-color: var(--muted) transparent;
+}
+
+.private-shell .chat-panel .messages > article {
+  inline-size: fit-content;
+  max-inline-size: min(88%, 58ch);
+  padding: .75rem clamp(.875rem, 2vw, 1.25rem);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  border-end-start-radius: .25rem;
+  background: var(--raised);
+}
+
+.private-shell .chat-panel .messages > article.mine {
+  border-end-start-radius: 1.25rem;
+  border-end-end-radius: .25rem;
+  border-color: color-mix(in srgb, var(--gold) 32%, transparent);
+  background: color-mix(in srgb, var(--gold) 9%, var(--raised));
+}
+
+.private-shell .chat-panel .messages .small {
+  margin-block: 0 .25rem;
+  color: var(--gold);
+  line-height: 1.5;
+}
+
+.private-shell .chat-panel .messages .small bdi {
+  color: var(--muted);
+}
+
+.private-shell .chat-panel .messages .preserve {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.65;
+}
+
+.private-shell .chat-panel .messages > .empty {
+  margin: 0;
+  padding-block: clamp(2rem, 8vh, 5rem);
+  text-align: center;
+}
+
+/* A folded envelope above the first conversation. */
+.private-shell .chat-panel .messages > .empty::before {
+  content: "";
+  display: block;
+  inline-size: 2.75rem;
+  block-size: 1.75rem;
+  margin: 0 auto 1rem;
+  border: 1px solid var(--gold);
+  border-radius: .2rem;
+  color: var(--gold);
+  background:
+    linear-gradient(to top right, transparent 48%, currentColor 50%, transparent 54%) left top / 50% 70% no-repeat,
+    linear-gradient(to top left, transparent 48%, currentColor 50%, transparent 54%) right top / 50% 70% no-repeat;
+}
+
+/* Dated entries share a single fine thread, with solid stones for unread items. */
+.private-shell .activity-feed .activity-day,
+.private-shell :is(#reward-shop, #wish-list) > h3,
+.private-shell .dashboard-collection > h2 {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-block: 1.75rem .75rem;
+  color: var(--gold);
+}
+
+.private-shell .activity-feed .activity-day::after,
+.private-shell :is(#reward-shop, #wish-list) > h3::after,
+.private-shell .dashboard-collection > h2::after {
+  content: "";
+  flex: 1;
+  border-block-start: 1px solid var(--line);
+}
+
+.private-shell .activity-feed .activity-day {
+  font: 500 1.2rem/1.4 var(--masque-serif);
+}
+
+.private-shell .activity-feed > section > article {
+  position: relative;
+  margin-inline-start: .4rem;
+  padding: .875rem 0;
+  padding-inline-start: 1.35rem;
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  gap: .75rem;
+  line-height: 1.6;
+}
+
+.private-shell .activity-feed > section > article::before {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  inset-inline-start: calc(-.25rem - .5px);
+  inset-block-start: 1.425rem;
+  inline-size: .5rem;
+  block-size: .5rem;
+  transform: rotate(45deg);
+  background: var(--raised);
+  border: 1px solid var(--muted);
+}
+
+.private-shell .activity-feed > section > article.unread::before {
+  background: var(--gold);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 4px var(--line);
+}
+
+.private-shell .activity-feed .activity-new {
+  display: inline-block;
+  padding-inline: .55em;
+  border: 1px solid currentColor;
+  border-radius: 1rem;
+  font-weight: 600;
+}
+
+.private-shell .activity-feed article > time {
+  font-size: .875rem;
+  line-height: 1.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.private-shell #session-history article > div > div {
+  margin-block-start: .75rem;
+  padding-inline-start: 1rem;
+  border-inline-start: 1px solid var(--gold);
+  color: var(--muted);
+}
+
+/* Rewards and wishes */
+.private-shell #reward-shop > h2 + p {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  margin-block-end: .5rem;
+}
+
+.private-shell #reward-shop > h2 + p strong,
+.private-shell :is(.stats, .digest) .stat-grid strong {
+  color: var(--gold);
+  font: 500 clamp(2rem, 4vw, 2.75rem)/1.15 var(--masque-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.private-shell :is(#reward-shop, #wish-list) > article {
+  margin-block: 1rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: .875rem;
+  background: linear-gradient(155deg, #edc78e0a, transparent 60%);
+}
+
+.private-shell :is(#reward-shop, #wish-list) > article > h4 {
+  margin: 0;
+  font: 500 1.4rem/1.4 var(--masque-serif);
+  color: var(--ink);
+}
+
+.private-shell :is(#reward-shop, #wish-list) > article > p:last-of-type {
+  margin-block: .875rem;
+  padding-block-start: .75rem;
+  border-block-start: 1px dashed var(--line);
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.private-shell #wish-list > article > form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .75rem;
+}
+
+.private-shell #wish-list > article > form > label {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+  margin: 0;
+}
+
+/* Keep the idea, facts and action aligned across each row. */
+.private-shell .cards.library {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: clamp(.875rem, 2vw, 1.375rem);
+}
+
+.private-shell .cards.library > article.panel {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.private-shell .cards.library > article > p:first-of-type,
+.private-shell .dashboard-spark > .preserve,
+.private-shell .adoration > .adoration-words {
+  font: 400 clamp(1.25rem, 2vw, 1.5rem)/1.55 var(--masque-serif);
+  color: var(--ink);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.private-shell .cards.library > article > p:first-of-type {
+  margin-block: .75rem 1.5rem;
+}
+
+.private-shell .cards.library .idea-facts {
+  margin-block: auto 1rem;
+  padding-block-start: .875rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.private-shell .cards.library .favorite-button[aria-pressed="true"] {
+  color: var(--gold);
+  background: #edc78e12;
+}
+
+/* Evening dashboard */
+.private-shell .dashboard-now > .dashboard-tools,
+.private-shell .dashboard-private-review .review-desk > article {
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.private-shell .dashboard-private-review .review-desk > article {
+  border-block-end: 0;
+}
+
+.private-shell .dashboard-spark > .preserve {
+  max-inline-size: 48ch;
+  margin-block: 1rem;
+}
+
+.private-shell .adoration > .adoration-words {
+  padding: 1rem 1.25rem;
+  border: 0;
+  border-inline-start: 2px solid var(--gold);
+  border-radius: 0;
+  background: transparent;
+}
+
+.private-shell :is(.stats, .digest) .stat-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 1rem 0;
+  padding-block: 1.25rem;
+  margin-block: 1rem;
+  border-block: 1px solid var(--line);
+}
+
+.private-shell :is(.stats, .digest) .stat-grid > div {
+  background: transparent;
+  text-align: center;
+  padding: 0 .75rem;
+  border: 0;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+
+.private-shell :is(.stats, .digest) .stat-grid strong {
+  margin-block-end: .375rem;
+}
+
+@media (min-width: 42rem) {
+  .private-shell .chat-panel > .messages + form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 1rem;
+  }
+
+  .private-shell .chat-panel > form > label {
+    margin: 0;
+  }
+}

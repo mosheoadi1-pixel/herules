@@ -14,6 +14,11 @@ import { auditAccessibility } from './accessibility-audit.ts';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'C:/Users/ovadia/Downloadsold/agent/.venv/Lib/site-packages/playwright/driver/package');
 process.env.HR_MODE = 'private';
+const protectedEntry=process.env.HR_TEST_PROTECTED==='1';
+if(protectedEntry){
+  process.env.HR_WIFE_KEY='test-only-wife-passphrase';
+  process.env.HR_HUSBAND_KEY='test-only-husband-passphrase';
+}
 const directory = await mkdtemp(join(tmpdir(), 'her-rules-private-ux-'));
 const db = await startDatabase(directory, Number(process.env.PRIVATE_UX_DB_PORT || 55452));
 const pool = new pg.Pool({ connectionString: db.url });
@@ -52,7 +57,8 @@ try {
   server = listener;
   await new Promise(resolve => listener.once('listening', resolve));
   const url = `http://localhost:${(listener.address() as AddressInfo).port}`;
-  browser = await chromium.launch({ headless: true });
+  // The minimal headless shell denies notifications even after permission is granted.
+  browser = await chromium.launch({ headless: true, channel:'chromium' });
   const desktop = await browser.newContext({ viewport: { width: 1365, height: 900 } });
   const phone = await browser.newContext({ viewport: { width: 375, height: 667 }, reducedMotion: 'reduce' });
   const wife = await desktop.newPage(), husband = await phone.newPage();
@@ -106,6 +112,7 @@ try {
   await button(wife, 'עברית').focus();
   await wife.keyboard.press('Tab');
   assert.ok(await wife.getByLabel('Role', { exact: true }).evaluate((el: Element) => el === document.activeElement && getComputedStyle(el).outlineWidth === '3px'));
+  if(protectedEntry)await wife.getByLabel('Role passphrase').fill(process.env.HR_WIFE_KEY);
   await wife.keyboard.press('Tab');
   await wife.keyboard.press('Tab');
   assert.ok(await button(wife, 'Enter').evaluate((el: Element) => el === document.activeElement && getComputedStyle(el).outlineStyle === 'solid'));
@@ -116,6 +123,7 @@ try {
   await wife.getByRole('heading', { name: 'Waiting for the second player' }).waitFor();
   await focused(wife, 'private-game-title');
   await husband.locator('select[name="role"]').selectOption('husband');
+  if(protectedEntry)await husband.getByLabel('סיסמת התפקיד').fill(process.env.HR_HUSBAND_KEY);
   await husband.getByRole('checkbox').check();
   await button(husband, 'כניסה').press('Enter');
   await husband.getByRole('region', { name: 'הצעד הבא' }).waitFor();
@@ -133,6 +141,55 @@ try {
   }[];
   const snapshot = async () => (await sessions()).find(session => session.status === 'active')!;
   const session = await snapshot();
+  // Disable the periodic fallback so this check can only pass with a live event.
+  await wife.addInitScript(()=>{
+    const original=window.setInterval.bind(window);
+    window.setInterval=((fn:TimerHandler,ms?:number,...args:unknown[])=>ms===5000?0:original(fn,ms,...args)) as typeof window.setInterval;
+  });
+  await wife.reload();
+  await controls.waitFor();
+  const shortcut=button(wife,'Enable notifications');
+  await shortcut.waitFor();
+  assert.equal(await wife.locator('.private-preferences').evaluate((el:HTMLDetailsElement)=>el.open),false);
+  await desktop.grantPermissions(['notifications'],{origin:url});
+  await shortcut.click();
+  await shortcut.waitFor({state:'hidden'});
+  assert.equal(await wife.evaluate(()=>Notification.permission),'granted');
+  await wife.evaluate(async()=>{
+    await navigator.serviceWorker.ready;
+    const post=ServiceWorker.prototype.postMessage;
+    (window as any).alertIds=[];
+    ServiceWorker.prototype.postMessage=function(data:any,...args:any[]){
+      if(data.type==='private-update')(window as any).alertIds.push(data.id);
+      return post.call(this,data,args[0]);
+    };
+  });
+  const sendMessage=async(page:any,text:string)=>{
+    const result=await page.request.post(`${url}/api/sessions/${session.id}/message`,{
+      headers:{Origin:url},data:{text,key:crypto.randomUUID()},
+    });
+    assert.equal(result.status(),200);
+  };
+  await sendMessage(husband,'A private message that must not appear on the lock screen');
+  await wife.waitForFunction(()=>(window as any).alertIds.length>0,undefined,{timeout:4500,polling:100});
+  const alert=await wife.evaluate(async()=>{
+    const registration=await navigator.serviceWorker.ready;
+    for(let i=0;i<60;i++){
+      const [note]=await registration.getNotifications({tag:'hr-private-update'});
+      if(note)return {title:note.title,body:note.body,id:note.data.id};
+      await new Promise(resolve=>setTimeout(resolve,30));
+    }
+    throw new Error('The browser did not display the live alert');
+  });
+  assert.equal(alert.title,'New update');
+  assert.equal(alert.body,'Open the site to view it.');
+  assert.ok(alert.id);
+  await sendMessage(wife,'My own reply');
+  await wife.getByRole('navigation').getByRole('button',{name:'Messages'}).click();
+  await wife.getByText('My own reply',{exact:true}).waitFor();
+  assert.deepEqual(await wife.evaluate(()=>(window as any).alertIds),[alert.id]);
+  await button(wife,'Tonight').click();
+  console.log('PASS private live notifications: Chromium service worker, no polling, discreet alert, no self-notification');
   assert.equal(session.status, 'active');
   assert.equal(session.started, true);
   assert.deepEqual(session.approvals, []);
@@ -145,6 +202,11 @@ try {
   const plannerName = 'Plan tonight’s invitation';
   const planner = wife.getByRole('region', { name: plannerName, exact: true });
   await planner.getByRole('heading', { name: plannerName, exact: true }).waitFor();
+  await button(planner,'Three more ideas').click();
+  await planner.getByRole('button',{name:/^Just how I like it/}).waitFor();
+  await button(planner,'Previous ideas').click();
+  await button(planner,'How are we right now?').click();
+  await wife.getByLabel('Available minutes',{exact:true}).waitFor();
   await wife.locator('#mission-composer > summary').click();
   await title.waitFor();
   await wife.locator('#mission-composer > summary').click();
@@ -163,6 +225,7 @@ try {
   const missionText = wife.getByLabel('Mission text and boundaries');
   const presetTitle = await title.inputValue();
   const presetText = await missionText.inputValue();
+  assert.ok(!presetText.includes('['), 'A first invitation needs no placeholder editing');
   assert.ok(presetTitle.trim(), 'Selecting a story prefills the mission title');
   assert.ok(presetText.trim(), 'Selecting a story prefills the mission text');
   assert.deepEqual((await snapshot()).missions, [], 'Selecting a story does not create or send a mission');
@@ -218,7 +281,17 @@ try {
   await wife.getByRole('navigation').getByRole('button', { name: 'Dashboard', exact: true }).click();
   const review = wife.locator('.dashboard-attention');
   await review.getByText('Needs attention', { exact: true }).waitFor();
+  await review.getByText('Return for revision',{exact:true}).click();
+  await review.locator('textarea[name=reason]').fill('Please tell me which song you chose.');
+  await button(review,'Send revision request').click();
+  await husband.getByText('Please tell me which song you chose.',{exact:true}).waitFor();
+  assert.equal((await snapshot()).points,0);
+  await button(husband,'Done').click();
   await review.getByRole('button', { name: 'Approve and award once', exact: true }).click();
+  await button(husband,'Loved it').click();
+  await husband.getByText('Feedback saved: Loved it',{exact:true}).waitFor();
+  await husband.locator('a[href="#reflection-repeat"]').click();
+  await husband.locator('#reflection-repeat').waitFor();
   await wife.getByRole('navigation').getByRole('button', { name: 'Rewards & wishes', exact: true }).click();
   await wife.getByText('His points to spend on rewards: 5', { exact: true }).waitFor();
   assert.equal((await snapshot()).points, 5);
